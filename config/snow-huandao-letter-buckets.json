@@ -1,0 +1,725 @@
+{
+  "id": "SNOW-HUANDAO-OCCUPIED-LETTER-BUCKETS-V1",
+  "status": "enabled",
+  "schemes": [
+    "snow_huandao"
+  ],
+  "contract": {
+    "candidateOrder": [
+      "existing-han",
+      "uppercase-letter",
+      "lowercase-letter"
+    ],
+    "vacantBucketsUsed": 0,
+    "commonConsonantSuffix": "c",
+    "valuableCandidateWeight": 10000,
+    "consonantExceptions": {
+      "k": "kw"
+    },
+    "vowelCarrier": "x",
+    "preservedNamespaces": {
+      "ABA": 2205,
+      "AAB": "unchanged",
+      "AAAB": "unchanged"
+    }
+  },
+  "source": {
+    "algebra": "snow_huandao.schema.yaml:/shenyun_algebra",
+    "dictionaries": [
+      "snow_pinyin.dict.yaml",
+      "snow_pinyin.base.dict.yaml",
+      "snow_pinyin.ext.dict.yaml",
+      "snow_pinyin.tencent.dict.yaml",
+      "snow_pinyin.user.dict.yaml"
+    ],
+    "occupiedDefinition": "single-character non-pseudo entry with weight > 1"
+  },
+  "commonSuffixAudit": [
+    {
+      "suffix": "c",
+      "valuable10000": 1,
+      "valuable1000": 9,
+      "secondThirdWeight": 52100,
+      "displacedWeight": 59406,
+      "candidateCount": 169
+    },
+    {
+      "suffix": "e",
+      "valuable10000": 3,
+      "valuable1000": 31,
+      "secondThirdWeight": 113747,
+      "displacedWeight": 140178,
+      "candidateCount": 243
+    },
+    {
+      "suffix": "k",
+      "valuable10000": 4,
+      "valuable1000": 47,
+      "secondThirdWeight": 174400,
+      "displacedWeight": 240925,
+      "candidateCount": 396
+    },
+    {
+      "suffix": "a",
+      "valuable10000": 5,
+      "valuable1000": 24,
+      "secondThirdWeight": 138572,
+      "displacedWeight": 151922,
+      "candidateCount": 175
+    },
+    {
+      "suffix": "q",
+      "valuable10000": 6,
+      "valuable1000": 43,
+      "secondThirdWeight": 194914,
+      "displacedWeight": 229994,
+      "candidateCount": 347
+    },
+    {
+      "suffix": "j",
+      "valuable10000": 8,
+      "valuable1000": 43,
+      "secondThirdWeight": 180940,
+      "displacedWeight": 254423,
+      "candidateCount": 370
+    },
+    {
+      "suffix": "h",
+      "valuable10000": 8,
+      "valuable1000": 56,
+      "secondThirdWeight": 396684,
+      "displacedWeight": 463045,
+      "candidateCount": 450
+    },
+    {
+      "suffix": "u",
+      "valuable10000": 9,
+      "valuable1000": 72,
+      "secondThirdWeight": 378053,
+      "displacedWeight": 502555,
+      "candidateCount": 533
+    },
+    {
+      "suffix": "z",
+      "valuable10000": 10,
+      "valuable1000": 52,
+      "secondThirdWeight": 734024,
+      "displacedWeight": 788718,
+      "candidateCount": 278
+    },
+    {
+      "suffix": "l",
+      "valuable10000": 10,
+      "valuable1000": 65,
+      "secondThirdWeight": 384680,
+      "displacedWeight": 499468,
+      "candidateCount": 482
+    },
+    {
+      "suffix": "o",
+      "valuable10000": 10,
+      "valuable1000": 68,
+      "secondThirdWeight": 423059,
+      "displacedWeight": 533462,
+      "candidateCount": 524
+    },
+    {
+      "suffix": "i",
+      "valuable10000": 10,
+      "valuable1000": 72,
+      "secondThirdWeight": 273620,
+      "displacedWeight": 409506,
+      "candidateCount": 597
+    },
+    {
+      "suffix": "m",
+      "valuable10000": 18,
+      "valuable1000": 106,
+      "secondThirdWeight": 611807,
+      "displacedWeight": 879944,
+      "candidateCount": 601
+    }
+  ],
+  "letters": [
+    {
+      "letter": "a",
+      "code": "xt",
+      "reason": "x 载体行最低影响的五个占用桶之一",
+      "naturalTop3": [
+        {
+          "text": "朽",
+          "weight": 7
+        },
+        {
+          "text": "宿",
+          "weight": 2
+        },
+        {
+          "text": "滫",
+          "weight": 2
+        }
+      ],
+      "candidateCount": 3,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 4
+    },
+    {
+      "letter": "b",
+      "code": "bc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "帮",
+          "weight": 43338
+        },
+        {
+          "text": "邦",
+          "weight": 559
+        },
+        {
+          "text": "浜",
+          "weight": 71
+        }
+      ],
+      "candidateCount": 5,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 645
+    },
+    {
+      "letter": "c",
+      "code": "cc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "桑",
+          "weight": 1011
+        },
+        {
+          "text": "仓",
+          "weight": 464
+        },
+        {
+          "text": "舱",
+          "weight": 161
+        }
+      ],
+      "candidateCount": 8,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 771
+    },
+    {
+      "letter": "d",
+      "code": "dc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "当",
+          "weight": 83621
+        },
+        {
+          "text": "裆",
+          "weight": 421
+        },
+        {
+          "text": "珰",
+          "weight": 32
+        }
+      ],
+      "candidateCount": 5,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 472
+    },
+    {
+      "letter": "e",
+      "code": "xp",
+      "reason": "x 载体行最低影响的五个占用桶之一",
+      "naturalTop3": [
+        {
+          "text": "寻",
+          "weight": 1854
+        },
+        {
+          "text": "巡",
+          "weight": 66
+        },
+        {
+          "text": "循",
+          "weight": 25
+        }
+      ],
+      "candidateCount": 20,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 186
+    },
+    {
+      "letter": "f",
+      "code": "fc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "方",
+          "weight": 3575
+        },
+        {
+          "text": "坊",
+          "weight": 337
+        },
+        {
+          "text": "芳",
+          "weight": 154
+        }
+      ],
+      "candidateCount": 8,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 501
+    },
+    {
+      "letter": "g",
+      "code": "gc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "刚",
+          "weight": 49085
+        },
+        {
+          "text": "光",
+          "weight": 7668
+        },
+        {
+          "text": "钢",
+          "weight": 521
+        }
+      ],
+      "candidateCount": 21,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 1,
+      "displacedWeight": 9048
+    },
+    {
+      "letter": "h",
+      "code": "hc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "慌",
+          "weight": 2579
+        },
+        {
+          "text": "荒",
+          "weight": 241
+        },
+        {
+          "text": "夯",
+          "weight": 43
+        }
+      ],
+      "candidateCount": 4,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 319
+    },
+    {
+      "letter": "i",
+      "code": "xw",
+      "reason": "x 载体行最低影响的五个占用桶之一",
+      "naturalTop3": [
+        {
+          "text": "小",
+          "weight": 54014
+        },
+        {
+          "text": "晓",
+          "weight": 315
+        },
+        {
+          "text": "筱",
+          "weight": 4
+        }
+      ],
+      "candidateCount": 8,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 331
+    },
+    {
+      "letter": "j",
+      "code": "jc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "将",
+          "weight": 76846
+        },
+        {
+          "text": "江",
+          "weight": 1106
+        },
+        {
+          "text": "姜",
+          "weight": 935
+        }
+      ],
+      "candidateCount": 11,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 1,
+      "displacedWeight": 2548
+    },
+    {
+      "letter": "k",
+      "code": "kw",
+      "reason": "y 桶含权重不低于 10000 的后续候选，改用本行最低影响占用桶",
+      "naturalTop3": [
+        {
+          "text": "找",
+          "weight": 75147
+        },
+        {
+          "text": "沼",
+          "weight": 8
+        },
+        {
+          "text": "爪",
+          "weight": 2
+        }
+      ],
+      "candidateCount": 4,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 12
+    },
+    {
+      "letter": "l",
+      "code": "lc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "啷",
+          "weight": 230
+        }
+      ],
+      "candidateCount": 1,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 0
+    },
+    {
+      "letter": "m",
+      "code": "mc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "牤",
+          "weight": 4
+        }
+      ],
+      "candidateCount": 1,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 0
+    },
+    {
+      "letter": "n",
+      "code": "nc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "囔",
+          "weight": 5
+        },
+        {
+          "text": "囊",
+          "weight": 2
+        }
+      ],
+      "candidateCount": 2,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 2
+    },
+    {
+      "letter": "o",
+      "code": "xs",
+      "reason": "x 载体行最低影响的五个占用桶之一",
+      "naturalTop3": [
+        {
+          "text": "笑",
+          "weight": 29709
+        },
+        {
+          "text": "孝",
+          "weight": 364
+        },
+        {
+          "text": "校",
+          "weight": 259
+        }
+      ],
+      "candidateCount": 10,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 725
+    },
+    {
+      "letter": "p",
+      "code": "pc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "康",
+          "weight": 296
+        },
+        {
+          "text": "筐",
+          "weight": 214
+        },
+        {
+          "text": "哐",
+          "weight": 81
+        }
+      ],
+      "candidateCount": 14,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 484
+    },
+    {
+      "letter": "q",
+      "code": "qc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "枪",
+          "weight": 7640
+        },
+        {
+          "text": "腔",
+          "weight": 598
+        },
+        {
+          "text": "呛",
+          "weight": 406
+        }
+      ],
+      "candidateCount": 12,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 1091
+    },
+    {
+      "letter": "r",
+      "code": "rc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "嚷",
+          "weight": 25
+        },
+        {
+          "text": "肮",
+          "weight": 2
+        }
+      ],
+      "candidateCount": 2,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 2
+    },
+    {
+      "letter": "s",
+      "code": "sc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "伤",
+          "weight": 8750
+        },
+        {
+          "text": "双",
+          "weight": 8199
+        },
+        {
+          "text": "霜",
+          "weight": 3524
+        }
+      ],
+      "candidateCount": 15,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 2,
+      "displacedWeight": 12756
+    },
+    {
+      "letter": "t",
+      "code": "tc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "汤",
+          "weight": 6391
+        },
+        {
+          "text": "蹚",
+          "weight": 29
+        },
+        {
+          "text": "嘡",
+          "weight": 3
+        }
+      ],
+      "candidateCount": 7,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 40
+    },
+    {
+      "letter": "u",
+      "code": "xh",
+      "reason": "x 载体行最低影响的五个占用桶之一",
+      "naturalTop3": [
+        {
+          "text": "信",
+          "weight": 17987
+        },
+        {
+          "text": "讯",
+          "weight": 615
+        },
+        {
+          "text": "训",
+          "weight": 251
+        }
+      ],
+      "candidateCount": 16,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 1080
+    },
+    {
+      "letter": "v",
+      "code": "vc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "窗",
+          "weight": 1071
+        },
+        {
+          "text": "菖",
+          "weight": 83
+        },
+        {
+          "text": "昌",
+          "weight": 80
+        }
+      ],
+      "candidateCount": 10,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 316
+    },
+    {
+      "letter": "w",
+      "code": "wc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "汪",
+          "weight": 3490
+        },
+        {
+          "text": "尢",
+          "weight": 33
+        },
+        {
+          "text": "尪",
+          "weight": 2
+        }
+      ],
+      "candidateCount": 3,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 35
+    },
+    {
+      "letter": "x",
+      "code": "xc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "香",
+          "weight": 6281
+        },
+        {
+          "text": "相",
+          "weight": 5390
+        },
+        {
+          "text": "乡",
+          "weight": 1307
+        }
+      ],
+      "candidateCount": 14,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 2,
+      "displacedWeight": 8620
+    },
+    {
+      "letter": "y",
+      "code": "yc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "央",
+          "weight": 85
+        },
+        {
+          "text": "秧",
+          "weight": 16
+        },
+        {
+          "text": "鸯",
+          "weight": 11
+        }
+      ],
+      "candidateCount": 7,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 43
+    },
+    {
+      "letter": "z",
+      "code": "zc",
+      "reason": "共同尾键 c",
+      "naturalTop3": [
+        {
+          "text": "脏",
+          "weight": 1969
+        },
+        {
+          "text": "臧",
+          "weight": 19
+        },
+        {
+          "text": "赃",
+          "weight": 8
+        }
+      ],
+      "candidateCount": 4,
+      "displacedAtLeast10000": 0,
+      "displacedAtLeast1000": 0,
+      "displacedWeight": 29
+    }
+  ],
+  "totals": {
+    "candidateCount": 215,
+    "displacedAtLeast10000": 0,
+    "displacedAtLeast1000": 6,
+    "displacedWeight": 40060
+  }
+}

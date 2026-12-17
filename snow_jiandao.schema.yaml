@@ -12,22 +12,35 @@ schema:
     - 谭淞宸 <i@tansongchen.com>
   description: |
     单字三码起顶、词组四码起顶的双拼词顶功方案
+    双拼迁移前最后完整版本 3658e22；与冰雪兰道共享用户词典
   dependencies:
     - snow_pinyin
     - radical_pinyin
-    - snow_jiandao_bihua
+    - snow_landao_bihua
     - snow_jiandao_jianpin
-    - snow_jiandao_chaifen
+    - snow_landao_chaifen
+
+keymap:
+  key: v
+  image: snow_jiandao.svg
 
 engine:
   processors:
     - lua_processor@*snow.statistics*processor
     - ascii_composer
+    - lua_processor@*snow.keymap*shortcuts
+    - lua_processor@*snow.bracket*processor
     - lua_processor@*snow.shape_processor
     - lua_processor@*snow.select_character
+    - lua_processor@*snow.select_word_length
     - lua_processor@*snow.popping
     - recognizer
+    - lua_processor@*snow.schema_menu*processor
+    - lua_processor@*snow.keymap
+    - lua_processor@*snow.code_navigator
     - lua_processor@*snow.user_dict
+    - lua_processor@*snow.history
+    - lua_processor@*snow.ascii_guard
     - key_binder
     - speller
     - punctuator
@@ -38,15 +51,17 @@ engine:
     - ascii_segmentor
     - matcher
     - abc_segmentor
+    - affix_segmentor@schema_menu
     - affix_segmentor@stroke
     - affix_segmentor@pinyin
-    - affix_segmentor@jianpin
     - punct_segmentor
     - fallback_segmentor
   translators:
     - punct_translator
-    - script_translator
-    - script_translator@jianpin
+    - lua_translator@*snow.schema_menu*translator
+    - lua_translator@*snow.table_like*main
+    - lua_translator@*snow.table_like*jianpin
+    - lua_translator@*snow.table_like*initial_pair
     - table_translator@stroke
     - table_translator@radical
     - script_translator@pinyin
@@ -56,29 +71,54 @@ engine:
     - lua_translator@*snow.number
     - lua_translator@*snow.unicode*translator
     - lua_translator@*snow.calculator
-    - history_translator
+    - lua_translator@*snow.history
   filters:
     - lua_filter@*snow.placeholder
     - lua_filter@*snow.bihua
     - lua_filter@*snow.enforce
     - reverse_lookup_filter@lookup_pinyin
-    - reverse_lookup_filter@lookup_jiandao
+    - reverse_lookup_filter@lookup_sanpin
+    # 暂停简体原字优先排序；保留源码，取消注释即可恢复。
+    # - lua_filter@*snow.simplified
     - lua_filter@*snow.fix
     - lua_filter@*snow.shape_filter
+    - lua_filter@*snow.single_auxiliary_priority
+    - lua_filter@*snow.learned_priority
+    - lua_filter@*snow.short_character
     - lua_filter@*snow.postpone
-    - uniquifier
+    - lua_filter@*snow.bracket*filter
     - simplifier
+    - uniquifier
     - lua_filter@*snow.hint
     - lua_filter@*snow.unicode*filter
+
+word_length:
+  layout: 21x21
 
 speller:
   alphabet: bpmfdtnlgkhjqxzcsrwyeBPMFDTNLGKHJQXZCSRWYE
   initials: bpmfdtnlgkhjqxzcsrwye
   delimiter: " "
   shape:
-    - match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){3,}[viuoa]*"
+    # 运行时空音码的 AA 是声声二字词；标准二字词辅序反向，每字取前两辅，最多四辅。
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{0,3}$"
       accept: "[viuoa]"
-    - match: "[bpmfdtnlgkhjqxzcsrywe]{2,4}[viuoa]*"
+      status: initial_pair
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{4,}$"
+      accept: "[viuoa]"
+      block: true
+    # 三字及以上简拼的前三字可用大写补韵；形辅序仍为 12/231/24。
+    - match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){3}"
+      match_shape: "^.{0,2}$"
+      accept: "[viuoa]"
+    - match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){4,}"
+      match_shape: "^.{0,1}$"
+      accept: "[viuoa]"
+    - match: "[bpmfdtnlgkhjqxzcsrywe][a-z]([bpmfdtnlgkhjqxzcsrywe][a-z]?)?[viuoa]*"
       accept: "[viuoa]"
     - match: "[bpmfdtnlgkhjqxzcsrywe][viuoa]*"
       accept: "[viuoa]"
@@ -90,25 +130,20 @@ speller:
       accept: "[bpmfdtnlgkhjqxzcsrywe]"
     # 单字和三字词
     - when: popping
-      match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){2,3}[viuoa]+"
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){2,3}[viuoa]+"
       accept: "[bpmfdtnlgkhjqxzcsrywe]"
     # 四字词和多字词
     - when: popping
-      match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){4,}[viuoa]*"
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){4,}[viuoa]*"
       accept: "[bpmfdtnlgkhjqxzcsrywe]"
-    # 三字词已加形后，仍可补末字韵母；须先于长词声母规则判断
+    # 已有至少四个小写声母时，大写转成小写追加下一字声母。
     - when: popping
-      match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){2}[bpmfdtnlgkhjqxzcsrywe][viuoa]+"
-      accept: "[BPMFDTNLGKHJQXZCSRYWE]"
-      strategy: append_raw
-    # 已有至少四个声母时，大写转成小写追加下一个字的声母；韵母和形码不计数
-    - when: popping
-      match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){4,}[viuoa]*"
+      match: "(?=(?:[A-Z]*[a-z]){4})[bpmfdtnlgkhjqxzcsrwye][a-zA-Z]*"
       accept: "[BPMFDTNLGKHJQXZCSRYWE]"
       strategy: append
-    # 不足四个声母时，大写原样追加为前一个字的韵母
+    # 不足四个小写声母时，大写原样追加为前一字韵母。
     - when: popping
-      match: "(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){0,2}[bpmfdtnlgkhjqxzcsrywe]"
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){0,2}[bpmfdtnlgkhjqxzcsrywe]"
       accept: "[BPMFDTNLGKHJQXZCSRYWE]"
       strategy: append_raw
     # 顶标点
@@ -120,17 +155,16 @@ speller:
   algebra:
     __include: snow_sanpin.schema.yaml:/sanpin_algebra
     __append:
-      # 英数字母的音节码；改动时 snow_jiandao_jianpin 的 algebra 要跟着改
-      - xform/~{1,2}([bpmfdtnlgkhjqxzcsrywe])/$1e/
-      - xform/~{1,2}v/xh/
-      - xform/~{1,2}i/xk/
-      - xform/~{1,2}u/xj/
-      - xform/~{1,2}o/xl/
-      - xform/~{1,2}a/xs/
+      # 字母入口与三拼共享二键基码：辅音借用 c 列，元音使用 x 载体。
+      - xform/~{1,2}([bpmfdtnlgkhjqxzcsrywe])/$1c/
+      - xform/~{1,2}v/xg/
+      - xform/~{1,2}i/xl/
+      - xform/~{1,2}u/xh/
+      - xform/~{1,2}o/xd/
+      - xform/~{1,2}a/xw/
       - xform/[viuoa]$// # 无声调
 
 jianpin:
-  tag: jianpin
   dictionary: snow_pinyin
   prism: snow_jiandao_jianpin
   packs:
@@ -139,15 +173,33 @@ jianpin:
     - snow_pinyin.tencent
     - snow_pinyin.user
 
-lookup_jiandao:
+lookup_sanpin:
   tags: [pinyin]
   overwrite_comment: true
   dictionary: snow_pinyin
   comment_format:
     __include: snow_sanpin.schema.yaml:/sanpin_algebra
     __append:
-      - xform/q([zhe])/f$1/
       - xform/[viuoa]( |$)/$1/ # 无声调
+
+initial_pair:
+  __include: /jianpin
+  tag: abc
+
+# 空桶按经典双拼代数查询系统词典，不受个人调频影响。
+vacancy:
+  dictionary: snow_pinyin
+  prism: snow_jiandao
+  canonical_format:
+    __include: snow_sanpin.schema.yaml:/sanpin_algebra
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
 
 __patch:
   - patch
@@ -168,18 +220,26 @@ patch:
       states: [隐藏, 注解]
       reset: 0
     - name: add
-      states: [结束, 加词]
+      states: [结束, 加词中]
       reset: 0
   translator/prism: snow_jiandao
   translator/preedit_format: null
   translator/enable_schema_user_dict: true
-  translator/shape_elements: snow_jiandao_chaifen
+  translator/user_dict_name: snow_jiandao_classic_sb1
+  translator/shape_elements: snow_landao_chaifen
   translator/shape_mapping: "radical_jiandao.txt"
+  translator/word_auxiliary_order: "12"
+  translator/reserved_initial_pair_pattern: "^(?:fc|gc|kc|hc|zc|cc|sc|rc|yc|wc|ec)$"
+  translator/jianpin_pattern: "^(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){3,}$"
+  punctuator/half_shape/+:
+    ";": 的
+    "|": ；
+    "/": 了
+    "\\": 、
   key_binder/bindings/+:
-    - { when: always, accept: "Control+j", toggle: buffered }
-    - { when: always, accept: "Control+u", toggle: unicode }
-    - { when: always, accept: "Control+t", toggle: chaifen }
-  menu/alternative_select_keys: null
-  recognizer/patterns/jianpin: "^(?:[bpmfdtnlgkhjqxzcsrywe][BPMFDTNLGKHJQXZCSRYWE]?){3,}$"
-  stroke/prism: snow_jiandao_bihua
+    - { when: composing, accept: v, send: v }
+    - { when: always, accept: "Control+q", toggle: unicode }
+    - { when: always, accept: "Control+s", toggle: chaifen }
+  menu/alternative_select_keys: "_23890"
+  stroke/prism: snow_landao_bihua
   stroke/preedit_format: [xlit/viuoa/一丨丿丶乙/]

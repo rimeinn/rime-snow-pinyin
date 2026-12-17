@@ -11,8 +11,9 @@ schema:
     - 张皓哲 <576440085@qq.com>
     - 谭淞宸 <i@tansongchen.com>
   description: |
-    带调拼音字词顶功输入方案
-    拼读并击的顶功和整句版，使用脚本翻译器来达到更好的打词体验
+    一击一个带调音节的并击顶功输入方案
+    单音节为 B、A、Ab，多音节为 Aa、Aaa、Aaaa，属于“一码顶”
+    拼读并击的顶功和整句版，使用脚本翻译器改善词语输入体验
   dependencies:
     - snow_pinyin
     - snow_xingpang
@@ -21,24 +22,33 @@ engine:
   processors:
     - lua_processor@*snow.statistics*processor
     - ascii_composer
+    - lua_processor@*snow.keymap*shortcuts
+    - lua_processor@*snow.schema_menu*processor
+    # 数字选词须先于并击处理，避免先上屏首选再输入数字。
+    - selector
     - chord_composer
     - lua_processor@*snow.shape_processor
+    - lua_processor@*snow.select_character
     - lua_processor@*snow.combo_popping
     - recognizer
+    - lua_processor@*snow.user_dict
+    - lua_processor@*snow.code_navigator
+    - lua_processor@*snow.ascii_guard
     - key_binder
     - speller
     - punctuator
-    - selector
     - navigator
     - express_editor
   segmentors:
     - ascii_segmentor
     - matcher
     - abc_segmentor
+    - affix_segmentor@schema_menu
     - punct_segmentor
     - fallback_segmentor
   translators:
     - punct_translator
+    - lua_translator@*snow.schema_menu*translator
     - script_translator
     - lua_translator@*snow.statistics*translator
   filters:
@@ -89,8 +99,8 @@ chord_composer:
     - xform/-/{Right}/
     - xform/^hk$/{Page_Up}/
     - xform/^hl$/{Page_Down}/
-    # 右手并击 jio 与 Control+j 一样切换缓冲，无需选词确认
-    - xform/^jio$/{Control+j}/
+    # 右手并击 jio 触发所有方案共用的缓冲开关
+    - xform/^jio$/{Control+b}/
     # 右手并击，打出输入统计的命令；加方括号以免被 output_format 当成非法音节删掉
     - xform/^jkl$/[itj]/
     - xform/^uio$/[itjf]/
@@ -377,13 +387,16 @@ patch:
     - name: unicode
       states: [隐藏, 注解]
       reset: 0
+    - name: add
+      states: [结束, 加词中]
+      reset: 0
   key_binder/bindings/+:
-    - { when: always, accept: "Control+j", toggle: buffered }
-    - { when: always, accept: "Control+u", toggle: unicode }
+    - { when: always, accept: "Control+q", toggle: unicode }
     - { when: composing, accept: bracketright, send: Page_Down }
     - { when: composing, accept: bracketleft, send: Page_Up }
-  menu/alternative_select_keys: null
+  menu/alternative_select_keys: "_23890"
   # combo_popping 会吞掉 o，所以 lua 翻译器的命令改用 i 引导，和符号一致
   lua/input: "i"
   translator/shape_elements: snow_xingpang
   translator/shape_mapping: "radical_shengjie.txt"
+  translator/enable_schema_user_dict: true

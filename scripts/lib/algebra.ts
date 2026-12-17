@@ -6,6 +6,7 @@ interface Replace {
 	from: RegExp;
 	to: string;
 	derive?: boolean;
+	erase?: boolean;
 }
 
 // 只展开指定的拼写规则节点，不应用用户补丁或整个方案的继承。
@@ -17,9 +18,30 @@ function readRules(
 	const id = `${resolve(schema)}:${key}`;
 	if (seen.has(id)) throw new Error(`拼写规则循环引用：${id}`);
 	const chain = new Set(seen).add(id);
-	let node: unknown = load(readFileSync(schema, "utf8"));
+	const document: unknown = load(readFileSync(schema, "utf8"));
+	let node = document;
 	for (const part of key.split("/").filter(Boolean)) {
-		if (!node || typeof node !== "object") {
+		if (
+			!node ||
+			typeof node !== "object" ||
+			!(part in (node as Record<string, unknown>))
+		) {
+			if (
+				document &&
+				typeof document === "object" &&
+				typeof (document as Record<string, unknown>).__include === "string"
+			) {
+				const include = (document as Record<string, unknown>)
+					.__include as string;
+				const colon = include.indexOf(":");
+				const file =
+					colon < 0
+						? schema
+						: resolve(dirname(schema), include.slice(0, colon));
+				const path = colon < 0 ? include : include.slice(colon + 1);
+				const inheritedKey = path === "/" ? key : `${path}/${key}`;
+				return readRules(file, inheritedKey, chain);
+			}
 			throw new Error(`拼写规则节点不存在：${id}`);
 		}
 		node = (node as Record<string, unknown>)[part];
@@ -57,6 +79,12 @@ function replace(code: string, rule: Replace) {
 	});
 }
 
+function transform(code: string, rule: Replace) {
+	if (!rule.erase) return replace(code, rule);
+	rule.from.lastIndex = 0;
+	return rule.from.test(code) ? null : code;
+}
+
 export class SpellingAlgebra {
 	private rules: Replace[];
 
@@ -87,6 +115,12 @@ export class SpellingAlgebra {
 						to: toList[i],
 					});
 				});
+			} else if (ruleParts[0] === "erase") {
+				parsed.push({
+					from: new RegExp(ruleParts[1], "g"),
+					to: "",
+					erase: true,
+				});
 			} else if (ruleParts[0] !== "abbrev") {
 				throw new Error(`不支持的拼写规则：${rule}`);
 			}
@@ -97,22 +131,35 @@ export class SpellingAlgebra {
 	apply(code: string) {
 		let final = code;
 		for (const rule of this.rules) {
-			final = replace(final, rule);
+			const transformed = transform(final, rule);
+			if (transformed === null) return "";
+			final = transformed;
 		}
 		return final;
 	}
 
 	// 保留 derive 的所有分支；abbrev 不属于完整音节，沿用解析时忽略它的处理。
 	applyAll(code: string) {
+		return this.applyAllWithStatus(code).codes;
+	}
+
+	// 除完整分支外保留是否命中过 erase，供校验器区分“方案明确排除”和“意外无编码”。
+	applyAllWithStatus(code: string) {
 		let codes = new Set([code]);
+		let erased = false;
 		for (const rule of this.rules) {
 			const next = new Set<string>();
 			for (const value of codes) {
 				if (rule.derive) next.add(value);
-				next.add(replace(value, rule));
+				const transformed = transform(value, rule);
+				if (transformed !== null) {
+					next.add(transformed);
+				} else {
+					erased = true;
+				}
 			}
 			codes = next;
 		}
-		return [...codes];
+		return { codes: [...codes], erased };
 	}
 }

@@ -1,11 +1,119 @@
-on: [push, pull_request]
+on:
+  push:
+    branches:
+      - '**'
+    # 只有已实装的 Rime 方案、候选测试、门禁或其生成输入变化时才运行。
+    paths:
+      - 'snow_*'
+      - 'lua/**'
+      - 'opencc/**'
+      - 'spec/**'
+      - 'recipe.yaml'
+      - '.gitmodules'
+      - 'deps/**'
+      - 'config/shenyun-21x26-letter-buckets.json'
+      - 'config/shenyun-21x26-number-codes.json'
+      - 'config/snow-huandao-*.json'
+      - 'config/snow-jiandao-toned-mapping.json'
+      - 'scripts/generate-jiandao-toned.ts'
+      - 'scripts/generate-huandao.ts'
+      - 'docs/*-source.json'
+      - 'docs/*-mapping.json'
+      - 'scripts/生成神韵固顶词.ts'
+      - 'scripts/生成三拼简词.ts'
+      - 'scripts/验证神韵双拼.ts'
+      - 'scripts/固顶*.ts'
+      - 'scripts/align-fixed-with-sipin.ts'
+      - 'scripts/data/tygf-pinyin.tsv'
+      - 'scripts/data/general-fixed-vocabulary.txt'
+      - 'scripts/audit-fixed-vocabulary.ts'
+      - 'scripts/lib/**'
+      - 'scripts/benchmark-latency*.ts'
+      - 'scripts/summarize-latency.ts'
+      - 'scripts/version*.ts'
+      - 'scripts/workflows.test.ts'
+      - 'scripts/ci-scope*.ts'
+      - 'scripts/package-chaoyue*.ts'
+      - 'scripts/package-release*.ts'
+      - 'scripts/publish-gitee-release*.ts'
+      - 'scripts/prepare-runtime-assets.ts'
+      - 'config/chaoyue/**'
+      - 'scripts/generate-letter-buckets.ts'
+      - 'scripts/generate-shenyun-letters.ts'
+      - 'scripts/generate-shenyun-hints.ts'
+      - 'scripts/generate-append-shi.ts'
+      - 'scripts/generate-easy-shortcuts.ts'
+      - 'scripts/generate-append-shi.test.ts'
+      - 'scripts/generate-connectors.ts'
+      - 'scripts/generate-connectors.test.ts'
+      - 'config/connector-trial.json'
+      - 'config/shengbi-shortcuts.json'
+      - 'scripts/data/shengbi-character-frequency.tsv'
+      - 'scripts/generate-shengbi-doc.ts'
+      - 'scripts/generate-shengbi-candidate-audit.ts'
+      - 'scripts/data/latency-cases.ts'
+      - 'scripts/generate-keymaps.ts'
+      - 'scripts/generate-desktop-shortcuts.ts'
+      - 'scripts/generate-skins.ts'
+      - 'scripts/skin/**'
+      - 'scripts/fixed-corpus/test/**'
+      - 'scripts/package.json'
+      - 'scripts/bun.lock'
+      - 'tools/keymap-helper/**'
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - 'config/mira-runtimes.json'
+      - 'scripts/ci/**'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      schema:
+        description: 只测试指定 schema_id；留空则测试全部方案
+        required: false
+        type: string
+      deploy:
+        description: 只运行指定 deploy；留空则运行全部场景
+        required: false
+        type: string
 
 name: 测试
 
 jobs:
+  scope:
+    name: 确定验证范围
+    runs-on: ubuntu-24.04
+    outputs:
+      schemes: ${{ steps.scope.outputs.schemes }}
+      tests-only: ${{ steps.scope.outputs.tests-only }}
+      functional: ${{ steps.scope.outputs.functional }}
+      latency: ${{ steps.scope.outputs.latency }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET_SCHEMA: ${{ inputs.schema }}
+          TARGET_DEPLOY: ${{ inputs.deploy }}
+        run: bun scripts/ci-scope.ts
   functional:
     name: 功能门禁
+    needs: scope
+    if: needs.scope.outputs.functional == 'true'
     uses: ./.github/workflows/functional.yml
+    with:
+      schemes: ${{ needs.scope.outputs.schemes }}
+      tests_only: ${{ needs.scope.outputs.tests-only == 'true' }}
+      schema: ${{ inputs.schema }}
+      deploy: ${{ inputs.deploy }}
   latency:
     name: 性能门禁
+    needs: scope
+    if: needs.scope.outputs.latency == 'true'
     uses: ./.github/workflows/latency.yml

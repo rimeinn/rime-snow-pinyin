@@ -1,0 +1,49 @@
+name: Verified Mira runtime
+description: Build/cache a pinned Mira and validate its actually loaded librime and Lua.
+inputs:
+  version:
+    description: Exact librime version in config/mira-runtimes.json
+    required: true
+outputs:
+  manifest:
+    description: Verified runtime provenance JSON
+    value: ${{ steps.paths.outputs.directory }}/manifest.json
+runs:
+  using: composite
+  steps:
+    - id: paths
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        [[ "$VERSION" == 1.13.1 || "$VERSION" == 1.17.0 ]]
+        echo "directory=$RUNNER_TEMP/snow-mira-$VERSION" >> "$GITHUB_OUTPUT"
+    - name: Install runtime/build dependencies
+      shell: bash
+      run: |
+        sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+        sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes --no-install-recommends cmake ninja-build g++ pkg-config meson libargparse-dev libboost-dev libboost-regex-dev libgoogle-glog-dev libgflags-dev libleveldb-dev libmarisa-dev libopencc-dev libyaml-cpp-dev liblua5.4-dev
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: ${{ steps.paths.outputs.directory }}
+        key: verified-mira-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ hashFiles('**/config/mira-runtimes.json', '**/scripts/ci/mira-runtime.py') }}
+    - name: Build exact runtime when absent
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        DIRECTORY: ${{ steps.paths.outputs.directory }}
+      run: python3 '${{ github.action_path }}/../../../scripts/ci/mira-runtime.py' build --version "$VERSION" "$DIRECTORY"
+    - name: Verify the process and expose Mira
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        DIRECTORY: ${{ steps.paths.outputs.directory }}
+      run: |
+        set -euo pipefail
+        python3 '${{ github.action_path }}/../../../scripts/ci/mira-runtime.py' verify --version "$VERSION" "$DIRECTORY"
+        ln -sfn "$DIRECTORY/mira" "$GITHUB_WORKSPACE/mira"
+        echo "$DIRECTORY" >> "$GITHUB_PATH"
+        cat "$DIRECTORY/manifest.json" >> "$GITHUB_STEP_SUMMARY"

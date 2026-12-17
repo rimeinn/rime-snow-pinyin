@@ -1,0 +1,24 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"forceConsistentCasingInFileNames": true,
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"target": "ES2022",
+		"resolveJsonModule": true,
+		"allowSyntheticDefaultImports": true,
+		"skipLibCheck": true,
+		"types": ["node", "bun-types"],
+		"noEmit": true
+	},
+	"include": [
+		"./**/*.ts",
+		"../package-release.ts",
+		"../package-release.test.ts",
+		"../publish-gitee-release.ts",
+		"../publish-gitee-release.test.ts",
+		"../package-chaoyue.ts",
+		"../prepare-runtime-assets.ts",
+		"../generate-letter-buckets.ts"
+	]
+}

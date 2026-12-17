@@ -7,6 +7,7 @@ import { readDictionary } from "./lib/dictionary";
 import { ROOT, rootPath } from "./lib/paths";
 import { getPinyin, initializePinyin } from "./lib/word-pinyin";
 import { VERSION } from "./version";
+import { withNeutralReadings } from "./lib/neutral-readings";
 
 function getIceFrequency() {
 	const frequency = new Map<string, [string, number][]>();
@@ -119,7 +120,10 @@ function generate(
 		delimiters: ["---", "..."],
 	});
 
-	writeFileSync(join(output, `snow_pinyin.${name}.dict.yaml`), content);
+	writeFileSync(
+		join(output, `snow_pinyin.${name}.dict.yaml`),
+		name === "base" ? withNeutralReadings(content, "words") : content,
+	);
 
 	writeFileSync(
 		join(diagnostics, `${name}.txt`),

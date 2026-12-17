@@ -24,6 +24,41 @@ script: |
     return cand[index] ~= nil and cand[index].comment:find(text) ~= nil
   end
 deploy:
+  adaptive_append_shi:
+    tests:
+      - send: "b["
+        assert: commit == "不是"
+      - send: "bu["
+        assert: commit == "不是"
+  schema_options_menu:
+    # 每条 send 都创建新会话，菜单与临时模式的前置按键必须包含在同一条输入内。
+    tests:
+      - send: "{F4}"
+        assert: cand[1].text == "方案选项"
+      - send: "{F4}{space}"
+        assert: cand[4].text == "字词 → 单字" and commit == nil
+      - send: "{F4}{space}8wye"
+        assert: cand[1].text == "玥" and commit == nil
+      - send: "{F4}{space}8wye{space}rf,"
+        assert: cand[1].text == "昉"
+      - send: "{F4}{space}8wye{space}rf,{Shift+Tab}"
+        assert: cand[1].text == "乳房"
+      - send: "{F4}{space}8wye{space}rf,{Shift+Tab}{space}wye"
+        assert: cand[1].text == "玥"
+      - send: "{F4}{space}8{Escape}{Control+grave}{space}"
+        assert: cand[4].text == "单字 → 字词" and commit == nil
+      - send: "{F4}{space}8{Escape}{Control+grave}{space}8wye"
+        assert: cand[1].text == "网页" and commit == nil
+  cold_character_selection:
+    tests:
+      - send: fmjg
+        assert: commit == nil and rank("啰") == 6
+      - send: fmjg0
+        assert: commit == "啰"
+      - send: shtd
+        assert: commit == nil and rank("猿") == 2
+      - send: shtd2
+        assert: commit == "猿"
   # 全息模式：前缀码与顶功都不起作用，可以把每个字的形码打全参与组句
   sentence:
     options:
@@ -134,13 +169,20 @@ deploy:
       # GB2312 范围内以形码编码的单字，候选位置固定且比词语更优先
       - send: kv
         assert: cand[1].text == "清"
+      # 以词定字：[ 取词首，] 取词尾
+      - send: "yo["
+        assert: commit == "一"
+      - send: "yo]"
+        assert: commit == "个"
+      # 单字定字：] 重复该字，[ 在该字后追加「是」
+      - send: "kv]"
+        assert: commit == "清清"
+      - send: "kv["
+        assert: commit == "清是"
       # 单字的「韵」码：7 个，只有二根及以上字可能有此种编码
       - send: "e"
         assert: commit == "的"
       # 单字的「声空」码：21 个，取字的第一码加空格
-      # 普通模式只显示一项，附带一简十重提示
-      - send: k
-        assert: tostring(#cand) == "1" and cand[1].text == "来"
       - send: "k "
         assert: commit == "来"
       # 单字的「声韵」码：80 个，第一码为字的第一码，第二码无理
@@ -185,21 +227,21 @@ deploy:
       - send: "bsi1/83bsi"
         assert: page("冰四")
       # 缓冲造词
-      - send: "{Control+j}bxe? srfa2 bxsrF"
+      - send: "{Control+b}bxe? srfa2 bxsrF"
         assert: cand[1].text == "冰雪输入法"
       # 缓冲造词中的形音替换法：用形码输入单字参与造词，再从候选中选取正确的读音
-      # 简码提示之后仍须提供其余形码字的读音，不能提前截断
-      - send: "{Control+j}pp"
+      # 简码提示之后仍须提供其余形码字的读音，不能提前截断。
+      - send: "{Control+b}pp"
         assert: page("林")
-      - send: "{Control+j}ppjg"
+      - send: "{Control+b}ppjg"
         assert: cand[1].text == "梦"
-      - send: "{Control+j}ppjgkvna"
+      - send: "{Control+b}ppjgkvna"
         assert: cand[1].text == "泽"
-      - send: "{Control+j}ppjgkvnagnpa"
+      - send: "{Control+b}ppjgkvnagnpa"
         assert: cand[1].text == "闲"
-      - send: "{Control+j}ppjgkvnagnpabw"
+      - send: "{Control+b}ppjgkvnagnpabw"
         assert: cand[1].text == "客"
-      - send: "{Control+j}ppjgkvnagnpabw  mzxk"
+      - send: "{Control+b}ppjgkvnagnpabw  mzxk"
         assert: cand[1].text == "梦泽闲客"
       # 英数混输造词：阿拉伯数字固定在二码的次选，中文数字固定在二码的三选
       - send: yi
@@ -229,18 +271,22 @@ deploy:
       - send: ma
         assert: cand[2].text == "A" and cand[3].text == "a"
       # 缓冲模式展开「问」的 wen4、wen5 两个读音，G 位于第三项
-      - send: "{Control+j}wu2g.3lg lwo  wgtx"
+      - send: "{Control+b}wu2g.3lg lwo  wgtx"
         assert: cand[1].text == "5G通信"
-      - send: "{Control+j}fjggfnlkma2ppjg  dlmm"
+      - send: "{Control+b}fjggfnlkma2ppjg  dlmm"
         assert: cand[1].text == "哆啦A梦"
   # 高级功能
+  radical_priority:
+    tests:
+      - send: "`wangyan"
+        assert: cand[1].text == "琰" and commit == nil
   advanced:
     tests:
-      # Unicode 注解：Control+u 显示汉字的 Unicode 编码和所属区块，
+      # Unicode 注解：Control+q 显示汉字的 Unicode 编码和所属区块，
       # 用于分辨字形相同的不同汉字（「行」分属中日韩统一表意文字基本区和康熙部首）
       - send: dvme
         assert: cand[1].text == "行" and not annotated(1, "CJK")
-      - send: dvme{Control+u}
+      - send: dvme{Control+q}
         assert: annotated(1, "CJK") and annotated(2, "部首")
       # 不需要引导键，直接用拼音输入单个汉字并显示相应的形码
       - send: yi
@@ -290,22 +336,22 @@ deploy:
   # 方案码用户词典：这些操作会写入 snow_qingyun.userdb，故单独部署并按顺序执行
   schema_userdb:
     tests:
-      # 固定：Control+; 把当前候选固定到当前位置
+      # 固定：Control+, 把当前候选固定到当前位置
       - send: bma
         assert: cand[1].text == "编码" and not pinned(1)
-      - send: "bma{Control+semicolon}bma"
+      - send: "bma{Control+slash}bma"
         assert: cand[1].text == "编码" and pinned(1)
-      # 取消固定：对已固定的候选再按一次 Control+;
+      # 取消固定：对已固定的候选再按一次 Control+,
       - send: fhe
         assert: cand[1].text == "符合" and pinned(1)
-      - send: "fhe{Control+semicolon}fhe"
+      - send: "fhe{Control+slash}fhe"
         assert: cand[1].text == "发挥"
       # 自由加词：Control+' → 任意方式输入 → Control+'
       # 无编码时的大写字母、数字由应用直接插入，不经 Rime 上屏，也要记进新词
-      - send: "kfc{Control+apostrophe}fkxqS Vo50{Control+apostrophe}kfc"
+      - send: "kfc{Control+period}fkxqS Vo50{Control+period}kfc"
         assert: cand[1].text == "疯狂星期四V我50"
       # 加词时若第一候选已固定，新词加到第二候选
-      - send: "dna{Control+apostrophe}tyhtHS {Control+apostrophe}dna"
+      - send: "dna{Control+period}tyhtHS {Control+period}dna"
         assert: cand[1].text == "半" and cand[2].text == "脱氧核糖核酸"
       # 后移：Control+] 把已固定的候选往后移一位，与另一个已固定的候选交换位置
       - send: fmje

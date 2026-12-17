@@ -1,0 +1,122 @@
+# Rime schema
+# encoding: utf-8
+
+# 复用冰雪兰道的顶功、纯形笔辅、反查和候选处理，只替换带调双拼音码。
+__include: snow_landao.schema.yaml:/
+
+schema:
+  schema_id: snow_liandao
+  name: 冰雪莲道
+  version: "0.3.14"
+  author:
+    - 吅吅大山
+    - 谭淞宸 <i@tansongchen.com>
+    - 谢尘竹 <chzh_xie@foxmail.com>
+  description: |
+    声调进入前两码、后续只补形笔辅的 21×21 双拼词顶功方案
+    双拼编码：T2121-WSX4-G8-M15-NV-QR（WSX四列 n/v联动 QR型，1,407 带调音节占用 426 桶）
+    四声／二三声／一轻声依次使用上／中／下排第二码
+    纯形辅序 21/231/14；一至四字词最多六码，声声空桶反序逐字取两辅
+  dependencies:
+    - snow_pinyin
+    - radical_pinyin
+    - snow_landao_bihua
+    - snow_liandao_jianpin
+    - snow_landao_chaifen
+
+keymap:
+  key: v
+  image: snow_liandao.svg
+
+speller:
+  shape:
+    # 声声空桶：标准 21 反序为 12，每字连续两辅，最多六码。
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{0,3}$"
+      accept: "[viuoa]"
+      status: initial_pair
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{4,}$"
+      accept: "[viuoa]"
+      block: true
+    # 单字四辅、二字两辅、三字三辅、四字两辅；继承兰道的四码顶和大写补韵。
+    - match: "(?:[bpmfdtnlgkhjqxzcsrwye][A-Z]?){3}"
+      match_shape: "^.{0,2}$"
+      accept: "[viuoa]"
+    - match: "(?:[bpmfdtnlgkhjqxzcsrwye][A-Z]?){4,}"
+      match_shape: "^.{0,1}$"
+      accept: "[viuoa]"
+    - match: "[bpmfdtnlgkhjqxzcsrwye][a-z][bpmfdtnlgkhjqxzcsrwye][a-z]"
+      match_shape: "^.{0,1}$"
+      accept: "[viuoa]"
+    - match: "[bpmfdtnlgkhjqxzcsrwye][a-z]"
+      match_shape: "^.{0,3}$"
+      accept: "[viuoa]"
+    - match: "[bpmfdtnlgkhjqxzcsrwye]"
+      match_shape: "^.{0,1}$"
+      accept: "[viuoa]"
+    - match: ".*"
+      accept: "[viuoa]"
+      block: true
+  algebra:
+    __include: snow_liandao_common.yaml:/jiandao_toned_algebra
+    __append:
+      # 字母沿用键道二键入口；音节的第二码本身已经含调。
+      - xform/~{1,2}([bpmfdtnlgkhjqxzcsrwye])/$1c/
+      - xform/~{1,2}v/xg/
+      - xform/~{1,2}i/xl/
+      - xform/~{1,2}u/xh/
+      - xform/~{1,2}o/xd/
+      - xform/~{1,2}a/xw/
+
+jianpin:
+  dictionary: snow_pinyin
+  prism: snow_liandao_jianpin
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+
+# 父方案的 /jianpin 已在其自身展开，须显式替换声声查询棱镜。
+# 否则独立部署会请求未声明依赖的 snow_landao_jianpin.prism.bin。
+initial_pair:
+  prism: snow_liandao_jianpin
+
+vacancy:
+  dictionary: snow_pinyin
+  prism: snow_liandao
+  canonical_format:
+    __include: snow_liandao_common.yaml:/jiandao_toned_algebra
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
+
+# 复用父方案中的 reverse_lookup_filter@lookup_jiandao 组件名，替换其实际代数。
+lookup_jiandao:
+  tags: [pinyin]
+  overwrite_comment: true
+  dictionary: snow_pinyin
+  comment_format:
+    __include: snow_liandao_common.yaml:/jiandao_toned_algebra
+
+__patch:
+  - patch
+  - snow_liandao.custom:/patch?
+
+patch:
+  translator/prism: snow_liandao
+  translator/user_dict_name: snow_liandao_wsx4_nv_qr_sb1
+  translator/word_auxiliary_order: "21"
+  translator/three_word_auxiliary_order: "231"
+  translator/four_word_auxiliary_order: "14"
+  translator/reserved_initial_pair_pattern: "^(?:bc|pc|mc|fc|dc|tc|nc|lc|gc|kc|hc|jc|qc|xc|zc|cc|sc|rc|wc|yc|ec|xg|xl|xh|xd|xw)$"
+  # 独立 U 笔画反查继续使用键道的折横撇竖点语义。
+  stroke/preedit_format: [xlit/viuoa/一丨丿丶乙/]

@@ -1,0 +1,51 @@
+# Rime schema
+# encoding: utf-8
+
+__include: snow_shenyun_common.yaml:/
+
+schema:
+  schema_id: snow_hepin
+  name: 冰雪鹤拼
+  version: "0.3.14"
+  author:
+    - 谭淞宸 <i@tansongchen.com>
+    - 谢尘竹 <chzh_xie@foxmail.com>
+  description: |
+    AUBBBB 飞花式 21×26 顶功方案
+    冰雪鹤拼使用调辅：单字保留声调与笔画辅码
+    共用 FINAL_M2_D2_CGX 声韵布局；单字首 B 为声调，后续 B 为笔画，1 独立进入部首码
+    单字 AU 后依次追加声调和笔画，可继续追加完整笔顺；二／三／四字词调辅字位顺序：21/12/21
+    声辅声分支共用三字词 2123、四字词 214；重复字位先取声调再取首笔
+  dependencies:
+    - snow_pinyin
+    - radical_pinyin
+    - snow_bihua
+    - snow_bushou
+
+shenyun_options:
+  auxiliary: tone
+
+keymap:
+  key: e
+  image: snow_hepin.svg
+
+__patch:
+  - patch
+  - snow_hepin.custom:/patch?
+
+patch:
+  speller/popping/@before 0:
+    match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]+$"
+    accept: "[aeuio]"
+    strategy: append
+  translator/word_auxiliary_order: "21"
+  translator/three_word_auxiliary_order: "12"
+  translator/four_word_auxiliary_order: "21"
+  translator/user_dict_name: snow_shenyun_tone_final_m2_d2_cgx
+  translator/shape_elements: snow_bushou
+  translator/shape_mapping: "radical_sanpin.txt"
+  speller/shape:
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]?$"
+      accept: "1"
+    - match_shape: "1"
+      accept: "[a-z]"

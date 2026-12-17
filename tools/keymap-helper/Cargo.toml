@@ -1,0 +1,28 @@
+[package]
+name = "snow-keymap"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "snow_keymap_launcher"
+crate-type = ["cdylib"]
+path = "src/launcher.rs"
+
+[dependencies]
+fs2 = "0.4.3"
+resvg = "0.45.1"
+softbuffer = "0.4.6"
+winit = "0.30.13"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11-dl = "2.21.0"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Graphics_Gdi", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

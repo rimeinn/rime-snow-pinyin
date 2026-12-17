@@ -1,0 +1,74 @@
+name: 超越输入法词库打包验证
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  package:
+    name: 词库与实际 ZIP / librime ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.13.1', '1.17.0']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --cwd scripts --frozen-lockfile
+      - uses: ./.github/actions/setup-mira
+        with:
+          version: ${{ matrix.version }}
+      - name: 对照源码、实际 ZIP 及分包编译兜底
+        env:
+          MIRA_VERSION: ${{ matrix.version }}
+        run: bun scripts/verify-chaoyue-package.ts
+      - name: 保留安装包、候选日志与指纹
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaoyue-${{ matrix.version }}
+          path: |
+            output/chaoyue/*.zip
+            output/chaoyue/verification.json
+            output/chaoyue/*/mira.log
+          if-no-files-found: warn
+  cross-version:
+    name: ${{ matrix.built }} 词库表 → librime ${{ matrix.runtime }}
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - built: '1.13.1'
+            runtime: '1.17.0'
+          - built: '1.17.0'
+            runtime: '1.13.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --cwd scripts --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: chaoyue-${{ matrix.built }}
+          path: output/input-package
+      - uses: ./.github/actions/setup-mira
+        with:
+          version: ${{ matrix.runtime }}
+      - name: 用另一内核验证完全相同的压缩包
+        run: bun scripts/verify-chaoyue-package.ts --archive output/input-package/snow-pinyin-chaoyue-prebuilt.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaoyue-cross-${{ matrix.built }}-${{ matrix.runtime }}
+          path: output/chaoyue/*/mira.log
+          if-no-files-found: warn

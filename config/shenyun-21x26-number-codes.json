@@ -1,0 +1,109 @@
+{
+  "id": "SNOW-SHENYUN-21X26-NUMBER-CODES-V1",
+  "status": "enabled",
+  "schemes": {
+    "shape": "snow_hedao",
+    "tone": "snow_hepin",
+    "tonedShape": "snow_huandao"
+  },
+  "contract": {
+    "source": "shortest-fixed-numeral-otherwise-first-auxiliary",
+    "candidateOrder": "preserve-existing-then-digit",
+    "vacantBucketsUsed": 0,
+    "preservedNamespaces": {
+      "ABA": 2205,
+      "AAB": "unchanged",
+      "AAAB": "unchanged"
+    }
+  },
+  "numbers": [
+    {
+      "digit": "0",
+      "han": "零",
+      "pinyin": "ling2",
+      "shapeCode": "lee",
+      "toneCode": "lee",
+      "tonedShapeCode": "li"
+    },
+    {
+      "digit": "1",
+      "han": "一",
+      "pinyin": "yi1",
+      "shapeCode": "wi",
+      "toneCode": "wi",
+      "tonedShapeCode": "yv"
+    },
+    {
+      "digit": "2",
+      "han": "二",
+      "pinyin": "er4",
+      "shapeCode": "jce",
+      "toneCode": "jca",
+      "tonedShapeCode": "ra"
+    },
+    {
+      "digit": "3",
+      "han": "三",
+      "pinyin": "san1",
+      "shapeCode": "so",
+      "toneCode": "so",
+      "tonedShapeCode": "cm"
+    },
+    {
+      "digit": "4",
+      "han": "四",
+      "pinyin": "si4",
+      "shapeCode": "sii",
+      "toneCode": "sia",
+      "tonedShapeCode": "cfi"
+    },
+    {
+      "digit": "5",
+      "han": "五",
+      "pinyin": "wu3",
+      "shapeCode": "yue",
+      "toneCode": "yuu",
+      "tonedShapeCode": "wye"
+    },
+    {
+      "digit": "6",
+      "han": "六",
+      "pinyin": "liu4",
+      "shapeCode": "lqo",
+      "toneCode": "lqa",
+      "tonedShapeCode": "lg"
+    },
+    {
+      "digit": "7",
+      "han": "七",
+      "pinyin": "qi1",
+      "shapeCode": "fie",
+      "toneCode": "fii",
+      "tonedShapeCode": "qve"
+    },
+    {
+      "digit": "8",
+      "han": "八",
+      "pinyin": "ba1",
+      "shapeCode": "bau",
+      "toneCode": "bai",
+      "tonedShapeCode": "bzu"
+    },
+    {
+      "digit": "9",
+      "han": "九",
+      "pinyin": "jiu3",
+      "shapeCode": "jqu",
+      "toneCode": "jqu",
+      "tonedShapeCode": "jtu"
+    },
+    {
+      "digit": "10",
+      "han": "十",
+      "pinyin": "shi2",
+      "shapeCode": "viu",
+      "toneCode": "vie",
+      "tonedShapeCode": "sru"
+    }
+  ]
+}

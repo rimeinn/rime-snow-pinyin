@@ -1,0 +1,34 @@
+# Mira 在隔离目录部署方案时需要一份基础配置。
+# 仓库根目录故意不提供 default.yaml，以免安装时覆盖用户的全局配置。
+schema_list:
+  - schema: snow_huandao
+  - schema: snow_sipin
+  - schema: snow_lanpin
+  - schema: snow_yipin
+  - schema: snow_landao
+  - schema: snow_qingyun
+  - schema: snow_hedao
+  - schema: snow_hepin
+  - schema: snow_jiandao
+  - schema: snow_sanpin
+  - schema: snow_liandao
+
+ascii_composer:
+  good_old_caps_lock: true
+  switch_key:
+    Caps_Lock: clear
+    Control_L: noop
+    Control_R: noop
+    Eisu_toggle: clear
+    Shift_L: inline_ascii
+    Shift_R: commit_text
+
+key_binder:
+  bindings: []
+
+punctuator:
+  full_shape: {}
+  half_shape: {}
+
+recognizer:
+  patterns: {}

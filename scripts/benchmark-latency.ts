@@ -4,6 +4,7 @@ import {
 	appendFileSync,
 	constants,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -20,6 +21,7 @@ import { StringDecoder } from "node:string_decoder";
 import { LATENCY_CASES, SCHEMA_NAMES } from "./data/latency-cases";
 import { LATENCY_BUDGET, latencyBudgetFailures } from "./lib/latency-budget";
 import { ROOT } from "./lib/paths";
+import { prepareRuntimeAssets } from "./lib/runtime-assets";
 import {
 	copyRimeDependencies,
 	RADICAL_SUBMODULE,
@@ -68,7 +70,11 @@ function copyRimeSource(source: string, dest: string) {
 			clone(join(source, name), join(dest, name));
 	}
 	clone(join(source, "lua"), join(dest, "lua"));
-	clone(join(source, "default.yaml"), join(dest, "default.yaml"));
+	const fixture = join(source, "spec", "fixtures", "default.yaml");
+	clone(
+		existsSync(fixture) ? fixture : join(source, "default.yaml"),
+		join(dest, "default.yaml"),
+	);
 	// 历史版本尚未依赖部件词库时保持原来的部署环境。
 	if (
 		readFileSync(join(source, "snow_sipin.schema.yaml"), "utf8").includes(
@@ -122,6 +128,7 @@ class ConsoleDriver {
 	private errors = "";
 	private closed = false;
 	private transcript: string[] = [];
+	private flushed = 0;
 	private done: Promise<number | null>;
 	constructor(
 		binary: string,
@@ -163,11 +170,16 @@ class ConsoleDriver {
 		this.done = new Promise((done) => {
 			this.child.on("close", (code) => {
 				this.closed = true;
-				appendFileSync(this.log, this.transcript.join(""));
+				this.flushTranscript();
 				this.fail(new Error(`rime_api_console 退出（${code}），见 ${log}`));
 				done(code);
 			});
 		});
+	}
+	private flushTranscript() {
+		if (this.flushed === this.transcript.length) return;
+		appendFileSync(this.log, this.transcript.slice(this.flushed).join(""));
+		this.flushed = this.transcript.length;
 	}
 	private fail(error: Error) {
 		if (!this.pending) return;
@@ -240,6 +252,7 @@ async function main() {
 	let binary = "rime_api_console";
 	let output = resolve("output/latency");
 	let ref = "";
+	let shared = "";
 	let maxP99 = Number.POSITIVE_INFINITY;
 	let casePattern = /./;
 	for (let i = 0; i < args.length; i++) {
@@ -257,6 +270,7 @@ async function main() {
 		else if (arg === "--output-dir") output = resolve(value());
 		else if (arg === "--ref") ref = value();
 		else if (arg === "--case") casePattern = new RegExp(value());
+		else if (arg === "--shared-data") shared = resolve(value());
 		else if (arg === "--max-p99-ms") maxP99 = Number(value());
 		else if (arg.startsWith("--")) throw new Error(`未知参数：${arg}`);
 		else names.push(arg.startsWith("snow_") ? arg : `snow_${arg}`);
@@ -270,7 +284,7 @@ async function main() {
 			casePattern.source !== "."
 		)
 			throw new Error(
-				`--ci 必须测当前五方案全部场景，至少 ${LATENCY_BUDGET.minimumRounds} 轮`,
+				`--ci 必须测当前九方案全部场景，至少 ${LATENCY_BUDGET.minimumRounds} 轮`,
 			);
 	}
 	if (!Number.isInteger(rounds) || rounds < 1 || !(maxP99 > 0))
@@ -291,6 +305,17 @@ async function main() {
 	if (!found)
 		throw new Error(`找不到 ${binary}；需要带 librime-lua 的 rime_api_console`);
 	binary = realpathSync(found);
+	if (!shared)
+		shared =
+			[
+				"/Library/Input Methods/Squirrel.app/Contents/SharedSupport",
+				"/usr/share",
+				"/usr/local/share",
+				"/usr/share/rime-data",
+				"/usr/local/share/rime-data",
+			].find((dir) => existsSync(join(dir, "opencc"))) ?? "";
+	if (!shared || !existsSync(join(shared, "opencc")))
+		throw new Error("请用 --shared-data 指定含 opencc/ 的共享数据目录");
 	mkdirSync(output, { recursive: true });
 	const base = mkdtempSync(join(tmpdir(), "snow-latency-"));
 	const source = join(base, "source");
@@ -338,7 +363,19 @@ async function main() {
 				});
 				if (unpacked.status !== 0) throw new Error(unpacked.stderr.toString());
 			}
-		} else copyRimeSource(ROOT, source);
+			if (existsSync(join(source, "scripts/prepare-runtime-assets.ts"))) {
+				const prepared = spawnSync(
+					process.execPath,
+					[join(source, "scripts/prepare-runtime-assets.ts"), "--if-missing"],
+					{ cwd: source, stdio: "inherit" },
+				);
+				if (prepared.status !== 0)
+					throw new Error("无法生成历史版本的候选索引");
+			}
+		} else {
+			for (const schema of schemas) prepareRuntimeAssets(ROOT, schema);
+			copyRimeSource(ROOT, source);
+		}
 		const sourceSha256 = sourceFingerprint(source);
 		const samples: Sample[] = [];
 		const controls: Record<string, number[]> = {};
@@ -356,6 +393,8 @@ async function main() {
 			);
 			const log = join(output, `${schema}.log`);
 			writeFileSync(log, "");
+			const opencc = join(shared, "opencc");
+			if (existsSync(opencc)) clone(opencc, join(dir, "opencc"));
 			driver = new ConsoleDriver(binary, dir, schema, log);
 			await driver.request([`select schema ${schema}`], 180_000);
 			rimeVersions[schema] = readFileSync(
@@ -484,6 +523,7 @@ async function main() {
 				/snow.version = "([^"]+)"/,
 			)?.[1],
 			binary,
+			shared,
 			rounds,
 			casePattern: casePattern.source,
 			casesSha256: new Bun.CryptoHasher("sha256")
@@ -530,7 +570,7 @@ async function main() {
 			throw new Error(`统一性能预算不通过：\n${budgetFailures.join("\n")}`);
 		if (ci)
 			console.log(
-				`✓ 五方案 p50 < ${LATENCY_BUDGET.p50}、p95 < ${LATENCY_BUDGET.p95}、p99 < ${LATENCY_BUDGET.p99} ms`,
+				`✓ 九方案 p50 < ${LATENCY_BUDGET.p50}、p95 < ${LATENCY_BUDGET.p95}、p99 < ${LATENCY_BUDGET.p99} ms`,
 			);
 		// 按场景和事件类型检查，避免大量便宜事件掩盖少量昂贵事件。
 		const failed = Object.entries(summary).filter(

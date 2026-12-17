@@ -1,0 +1,304 @@
+# 冰雪鹤道 / 冰雪鹤拼共用配置
+# 21×26 FINAL_M2_D2_CGX（FINAL_M2_D2_CGX）。
+
+__include: snow_pinyin.schema.yaml:/
+
+engine:
+  processors:
+    - lua_processor@*snow.statistics*processor
+    - ascii_composer
+    - lua_processor@*snow.keymap*shortcuts
+    - lua_processor@*snow.connector*processor
+    - lua_processor@*snow.abbreviation
+    - lua_processor@*snow.select_character
+    - lua_processor@*snow.select_word_length
+    - lua_processor@*snow.popping
+    - recognizer
+    - lua_processor@*snow.schema_menu*processor
+    - lua_processor@*snow.keymap
+    - lua_processor@*snow.code_navigator
+    - lua_processor@*snow.user_dict
+    - lua_processor@*snow.shape_processor
+    - lua_processor@*snow.history
+    - lua_processor@*snow.ascii_guard
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - affix_segmentor@schema_menu
+    - affix_segmentor@stroke
+    - affix_segmentor@pinyin
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - lua_translator@*snow.schema_menu*translator
+    - lua_translator@*snow.shenyun
+    - table_translator@stroke
+    - table_translator@radical
+    - script_translator@pinyin
+    - lua_translator@*snow.buffered
+    - lua_translator@*snow.datetime
+    - lua_translator@*snow.statistics*translator
+    - lua_translator@*snow.number
+    - lua_translator@*snow.calculator
+    - lua_translator@*snow.history
+  filters:
+    - lua_filter@*snow.placeholder
+    - reverse_lookup_filter@lookup_pinyin
+    - lua_filter@*snow.length_balance
+    # 暂停简体原字优先排序；保留源码，取消注释即可恢复。
+    # - lua_filter@*snow.simplified
+    - lua_filter@*snow.fix
+    - lua_filter@*snow.single_auxiliary_priority
+    - lua_filter@*snow.learned_priority
+    - lua_filter@*snow.shortcut_priority
+    - lua_filter@*snow.postpone
+    - lua_filter@*snow.connector*filter
+    - lua_filter@*snow.shortcut_priority
+    - simplifier
+    - uniquifier
+    - lua_filter@*snow.shenyun_hint
+
+word_length:
+  layout: 21x26
+
+shenyun_algebra:
+  # FINAL_M2_D2_CGX；由 scripts/generate-layout-algebra.ts 生成。
+  - erase/^(hng|m|n|ng|ê)\d$/
+  - xform/(^| )r5(?= |$)/$1er5/
+  - xform/([jqx])uan(?=\d)/$1van/
+  - xform/([jqx])ue(?=\d)/$1ve/
+  - xform/([jqx])un(?=\d)/$1vn/
+  - xform/([jqx])u(?=\d)/$1v/
+  - xform/ue(?=\d)/ve/
+  - xform/(^| )yu/$1Wv/
+  - xform/(^| )(?=a)/$1J/
+  - xform/(^| )(?=e)/$1J/
+  - xform/(^| )(?=o)/$1J/
+  - xform/(^| )y/$1W/
+  - xform/(^| )w/$1Y/
+  - xform/(^| )ch/$1X/
+  - xform/(^| )sh/$1V/
+  - xform/(^| )zh/$1Q/
+  - xform/(^| )b/$1B/
+  - xform/(^| )c/$1C/
+  - xform/(^| )d/$1D/
+  - xform/(^| )f/$1F/
+  - xform/(^| )g/$1G/
+  - xform/(^| )h/$1H/
+  - xform/(^| )j/$1J/
+  - xform/(^| )k/$1K/
+  - xform/(^| )l/$1L/
+  - xform/(^| )m/$1M/
+  - xform/(^| )n/$1N/
+  - xform/(^| )p/$1P/
+  - xform/(^| )q/$1F/
+  - xform/(^| )r/$1R/
+  - xform/(^| )s/$1S/
+  - xform/(^| )t/$1T/
+  - xform/(^| )x/$1Y/
+  - xform/(^| )z/$1Z/
+  - xform/iang(?=\d)/G/
+  - xform/iong(?=\d)/M/
+  - xform/uang(?=\d)/G/
+  - xform/ang(?=\d)/N/
+  - xform/eng(?=\d)/J/
+  - xform/ian(?=\d)/S/
+  - xform/iao(?=\d)/Z/
+  - xform/ing(?=\d)/E/
+  - xform/ong(?=\d)/M/
+  - xform/uai(?=\d)/E/
+  - xform/uan(?=\d)/R/
+  - xform/van(?=\d)/R/
+  - xform/ai(?=\d)/X/
+  - xform/an(?=\d)/O/
+  - xform/ao(?=\d)/L/
+  - xform/ei(?=\d)/C/
+  - xform/en(?=\d)/D/
+  - xform/er(?=\d)/C/
+  - xform/ia(?=\d)/B/
+  - xform/ie(?=\d)/W/
+  - xform/in(?=\d)/F/
+  - xform/iu(?=\d)/Q/
+  - xform/ou(?=\d)/Y/
+  - xform/ua(?=\d)/S/
+  - xform/ui(?=\d)/P/
+  - xform/un(?=\d)/T/
+  - xform/uo(?=\d)/K/
+  - xform/ve(?=\d)/V/
+  - xform/vn(?=\d)/T/
+  - xform/a(?=\d)/A/
+  - xform/e(?=\d)/H/
+  - xform/i(?=\d)/I/
+  - xform/o(?=\d)/K/
+  - xform/u(?=\d)/U/
+  - xform/v(?=\d)/P/
+  - xform/\d//
+  - xlit/QWERTYUIOPASDFGHJKLZXCVBNM/qwertyuiopasdfghjklzxcvbnm/
+
+shenyun:
+  dictionary: snow_pinyin
+  prism: snow_shenyun
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+  enable_sentence: false
+  enable_completion: false
+  enable_word_completion: true
+  enable_user_dict: true
+  preedit_format: null
+
+learned_priority:
+  memory_namespace: shenyun
+  minimum_input_length: 4
+  short_input_pattern: "^[bpmfdtnlgkhjqwvxrzcsy][aeuio][bpmfdtnlgkhjqwvxrzcsy]$"
+  maximum_candidates: 120
+
+# 声辅声只接受明确的三／四字词；不能先展开所有长补全再交给 Lua 丢弃。
+shenyun_sbs:
+  __include: /shenyun
+  enable_word_completion: false
+
+# 空桶只看系统词典，不受个人调频影响；词频 0/1 的大字集兜底读音由 Lua 忽略。
+vacancy:
+  dictionary: snow_pinyin
+  prism: snow_shenyun
+  canonical_format:
+    __include: /shenyun_algebra
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
+
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyzBPMFDTNLGKHJQWVXRZCSY
+  initials: bpmfdtnlgkhjqwvxrzcsy
+  delimiter: " "
+  popping:
+    # 四码顶的未完成主码必须直接续写，不依赖中间态是否恰好有候选。
+    # A 后的第二码既可能是单字 U，也可能是三、四字词的 A2。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]$"
+      accept: "[a-z]"
+      strategy: append
+    # AU/AA 后的第三码分流为单字 B 或词语 A；A、B 正好划分 26 个小写字母。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z]$"
+      accept: "[a-z]"
+      strategy: append
+    # AUA/AAA 后完整接收 26 键 U，形成 AUAU、AAAU 或 AAAA。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][bpmfdtnlgkhjqwvxrzcsy]$"
+      accept: "[a-z]"
+      strategy: append
+    # 单字 AU 后最多追加四个辅码，与 21×21 的 AABBBB 单字合同一致。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]$"
+      accept: "[aeuio]"
+      strategy: append
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]{2}$"
+      accept: "[aeuio]"
+      strategy: append
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]{3}$"
+      accept: "[aeuio]"
+      strategy: append
+    # 二、三、四字词的四码主码后依次追加两辅（具体字位顺序由各方案 translator/*_auxiliary_order 决定）。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][bpmfdtnlgkhjqwvxrzcsy][a-z]$"
+      accept: "[aeuio]"
+      strategy: append
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy][a-z][bpmfdtnlgkhjqwvxrzcsy][a-z][aeuio]$"
+      accept: "[aeuio]"
+      strategy: append
+    # 四声母后的大写是显式长词续写；保持大写标记，避免普通小写第五键绕过四码顶。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]{4}[BPMFDTNLGKHJQWVXRZCSY]*$"
+      accept: "[BPMFDTNLGKHJQWVXRZCSY]"
+      strategy: append_raw
+    # 显式长词后最多追加两辅（五字及以上统一末两字 PL：倒数第二字、末字）。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]{4}[BPMFDTNLGKHJQWVXRZCSY]+$"
+      accept: "[aeuio]"
+      strategy: append
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]{4}[BPMFDTNLGKHJQWVXRZCSY]+[aeuio]$"
+      accept: "[aeuio]"
+      strategy: append
+    # 显式长词（含补辅）结束后，小写声母顶屏开始下一个词；不能混入大写续写段。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]{4}[BPMFDTNLGKHJQWVXRZCSY]+[aeuio]{0,2}$"
+      accept: "[bpmfdtnlgkhjqwvxrzcsy]"
+      strategy: pop
+    # 显式长词已有两辅后，多余辅键走条件判断以顶出完整首选。
+    - match: "^[bpmfdtnlgkhjqwvxrzcsy]{4}[BPMFDTNLGKHJQWVXRZCSY]+[aeuio]{2}$"
+      accept: "[aeuio]"
+      strategy: conditional
+    # 其余字母先尝试追加；不能形成候选时顶出完整码首选，再重放该键。
+    - match: "^[a-z]+$"
+      accept: "[a-z]"
+      strategy: conditional
+    # 标点先顶出候选，再由 punctuator 输出；逗号和句号不参与编码。
+    - match: ".*[a-zA-Z0-9]"
+      accept: "[^a-z0-9 ]"
+  algebra:
+    __include: /shenyun_algebra
+    __append:
+      - abbrev/^([bpmfdtnlgkhjqwvxrzcsy]).+$/$1/
+      # 四声母／长词代理专用等长入口，不与小写 AU 完整音节竞争。
+      - abbrev/^([bpmfdtnlgkhjqwvxrzcsy]).+$/\U$1/
+      # SBS 内部代理：? 省略第二字音码；不属于实际输入字母表。
+      - abbrev/^[a-z]{2}$/?/
+
+lookup_shenyun:
+  tags: [pinyin]
+  overwrite_comment: true
+  dictionary: snow_pinyin
+  comment_format:
+    __include: /shenyun_algebra
+
+translator:
+  prism: snow_shenyun
+  preedit_format: null
+  enable_schema_user_dict: true
+  shape_elements: snow_landao_chaifen
+  shape_mapping: "radical_jiandao.txt"
+  shenyun_initial_keys: bpmfdtnlgkhjqwvxrzcsy
+  shenyun_final_keys: abcdefghijklmnopqrstuvwxyz
+  shenyun_auxiliary_keys: aeuio
+
+# 与 21×21 方案一致：编码完成时 ;/ 先顶出当前候选，再追加高频尾字“的/了”。
+punctuator:
+  half_shape:
+    __include: snow_pinyin.schema.yaml:/punctuator/half_shape
+    ";": 的
+    "/": 了
+
+switches:
+  - name: ascii_mode
+    states: [中文, 西文]
+    reset: 0
+  - name: full_shape
+    states: [半角, 全角]
+  - name: traditionalization
+    states: [汉字, 漢字]
+  - name: ascii_punct
+    states: [。，, ．，]
+  - name: popping
+    states: [整句, 飞码]
+    reset: 1
+  - name: buffered
+    states: [结束, 缓冲]
+    reset: 0
+  - name: add
+    states: [结束, 加词中]
+    reset: 0
+  - name: connector_mode
+    states: [大写略码, 大写连接]
+
+menu:
+  alternative_select_keys: "_23890"
+  page_size: 6

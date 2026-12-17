@@ -3,20 +3,43 @@ name: 性能
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      schema:
+        description: 单个 schema_id；21x21 测五套 630，double 测八套双拼，sbs 测三套 21×26，current 测六套现行双拼（留空完整门禁）
+        type: string
+        default: ""
+      case:
+        description: 单独复测的场景正则（需同时指定方案）
+        type: string
+        default: "^initial-pair-four-aux$"
+      profile_append:
+        description: 记录前两次自适应上屏的分路线 CPU 耗时（诊断运行）
+        type: boolean
+        default: false
+      profile_short:
+        description: 记录短辅词长过滤的候选扫描量和包含上下游恢复执行的 CPU 耗时（诊断运行）
+        type: boolean
+        default: false
+      compare_ref:
+        description: 可选，同机串行采集指定提交的基线；必须同时指定方案及场景
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   latency:
-    name: 五方案统一延迟预算
+    name: 按键反馈统一延迟预算
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 十一方案串行部署及 200 轮采样需预留构建与慢宿主机余量；逐键延迟预算不变。
+    timeout-minutes: 45
     steps:
       - name: 获取方案代码
         uses: actions/checkout@v4
         with:
           submodules: true
+          fetch-depth: 0
       - name: 获取固定版本 librime 1.17.0
         uses: actions/checkout@v4
         with:
@@ -33,8 +56,8 @@ jobs:
           persist-credentials: false
       - name: 安装构建依赖
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config libboost-regex-dev libgoogle-glog-dev libgflags-dev libleveldb-dev libmarisa-dev libopencc-dev libyaml-cpp-dev liblua5.4-dev
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake ninja-build g++ pkg-config libboost-regex-dev libgoogle-glog-dev libgflags-dev libleveldb-dev libmarisa-dev libopencc-dev libyaml-cpp-dev liblua5.4-dev
       - name: 构建带 Lua 的控制台
         run: |
           cmake -S output/latency-runtime/librime -B output/latency-runtime/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TEST=OFF -DBUILD_MERGED_PLUGINS=ON -DENABLE_EXTERNAL_PLUGINS=OFF -DLUA_VERSION=lua5.4
@@ -45,11 +68,53 @@ jobs:
           bun-version: 1.3.14
       - name: 安装脚本依赖
         run: bun install --cwd scripts --frozen-lockfile
-      - name: 检查五个方案的统一性能预算
-        run: bun scripts/benchmark-latency.ts --ci --console output/latency-runtime/build/bin/rime_api_console --output-dir output/latency-ci
+      - name: 准备 OpenCC 共享数据
+        run: |
+          mkdir -p output/latency-runtime/librime/data/minimal/opencc
+          cp -a /usr/share/opencc/. output/latency-runtime/librime/data/minimal/opencc/
+      - name: 检查统一性能预算
+        env:
+          TARGET_SCHEMA: ${{ inputs.schema }}
+          TARGET_CASE: ${{ inputs.case }}
+          COMPARE_REF: ${{ inputs.compare_ref }}
+          SNOW_APPEND_PROFILE: ${{ inputs.profile_append && '1' || '' }}
+          SNOW_SHORT_PROFILE: ${{ inputs.profile_short && '1' || '' }}
+        run: |
+          args=(--ci)
+          if [ "$TARGET_SCHEMA" = 21x21 ]; then
+            args=(snow_landao snow_lanpin snow_liandao snow_jiandao snow_sanpin --case "$TARGET_CASE" --rounds 200 --max-p99-ms 50)
+            printf '本次串行复测五套 21×21 的指定场景，不代替完整性能门禁。\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$TARGET_SCHEMA" = double ]; then
+            args=(snow_landao snow_lanpin snow_liandao snow_jiandao snow_sanpin snow_hedao snow_hepin snow_huandao --case "$TARGET_CASE" --rounds 200 --max-p99-ms 50)
+            printf '本次串行复测八套双拼的指定场景，不代替完整性能门禁。\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$TARGET_SCHEMA" = sbs ]; then
+            args=(snow_hedao snow_hepin snow_huandao --case "$TARGET_CASE" --rounds 200 --max-p99-ms 50)
+            printf '本次串行复测三套 21×26 的指定场景，不代替完整性能门禁。\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$TARGET_SCHEMA" = current ]; then
+            args=(snow_landao snow_lanpin snow_liandao snow_hedao snow_hepin snow_huandao --case "$TARGET_CASE" --rounds 200 --max-p99-ms 50)
+            printf '本次串行验证六套现行双拼的指定场景，统一预算不变。\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$TARGET_SCHEMA" ]; then
+            args=("$TARGET_SCHEMA" --case "$TARGET_CASE" --rounds 200 --max-p99-ms 50)
+            printf '本次为指定场景复测，不代替完整性能门禁。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -n "$COMPARE_REF" ]; then
+            test -n "$TARGET_SCHEMA"
+            test -n "$TARGET_CASE"
+            # 旧基线可超预算，但必须完成全部采样及候选校验、生成有效报告；当前代码仍严格检查。
+            bun scripts/benchmark-latency.ts "${args[@]}" --ref "$COMPARE_REF" --console output/latency-runtime/build/bin/rime_api_console --shared-data output/latency-runtime/librime/data/minimal --output-dir output/latency-baseline || test -s output/latency-baseline/report.json
+          fi
+          bun scripts/benchmark-latency.ts "${args[@]}" --console output/latency-runtime/build/bin/rime_api_console --shared-data output/latency-runtime/librime/data/minimal --output-dir output/latency-ci
       - name: 展示性能结果
         if: always()
         run: |
+          if [ '${{ inputs.profile_short }}' = 'true' ]; then
+            printf '短辅扫描诊断启用，不作为正式延迟门禁结果。\n' >> "$GITHUB_STEP_SUMMARY"
+            grep -Rh 'short_character profile' output/latency-ci/ | head -n 30 || true
+          fi
+          if [ '${{ inputs.profile_append }}' = 'true' ]; then
+            printf '诊断运行启用了分路线计时，不作为正式延迟结果。\n' >> "$GITHUB_STEP_SUMMARY"
+            grep -R 'append_shi profile' output/latency-ci/ || true
+          fi
           if [ -f output/latency-ci/report.json ]; then
             bun scripts/summarize-latency.ts output/latency-ci/report.json >> "$GITHUB_STEP_SUMMARY"
           else
@@ -61,4 +126,11 @@ jobs:
         with:
           name: latency-${{ github.run_id }}-${{ github.run_attempt }}
           path: output/latency-ci/
+          retention-days: 14
+      - name: 保留同机基线
+        if: always() && inputs.compare_ref != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: latency-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/latency-baseline/
           retention-days: 14

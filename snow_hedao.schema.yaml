@@ -1,0 +1,41 @@
+# Rime schema
+# encoding: utf-8
+
+__include: snow_shenyun_common.yaml:/
+
+schema:
+  schema_id: snow_hedao
+  name: 冰雪鹤道
+  version: "0.3.14"
+  author:
+    - 吅吅大山
+    - 谭淞宸 <i@tansongchen.com>
+    - 谢尘竹 <chzh_xie@foxmail.com>
+  description: |
+    AUBBBB 飞花式 21×26 顶功方案
+    冰雪鹤道使用形辅：FINAL_M2_D2_CGX 为 M=40、D=2、V=2、无音节重码、无 630
+    共用 FINAL_M2_D2_CGX 声韵布局，B 使用键道式形辅，物理键由 avuio 映射到 aeuio
+    单字 AU 后最多追加四个形辅；二／三／四字词形辅字位顺序：12/12/24
+    声辅声分支共用三字词 2123、四字词 214；重复字位继续取下一形辅
+  dependencies:
+    - snow_pinyin
+    - radical_pinyin
+    - snow_bihua
+    - snow_landao_chaifen
+
+shenyun_options:
+  auxiliary: shape
+
+keymap:
+  key: e
+  image: snow_hedao.svg
+
+__patch:
+  - patch
+  - snow_hedao.custom:/patch?
+
+patch:
+  translator/word_auxiliary_order: "12"
+  translator/three_word_auxiliary_order: "12"
+  translator/four_word_auxiliary_order: "24"
+  translator/user_dict_name: snow_shenyun_shape_final_m2_d2_cgx

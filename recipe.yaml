@@ -14,6 +14,8 @@ install_files:
   - snow_*.schema.yaml
   - snow_*.dict.yaml
   - snow_*.fixed.txt
+  - snow_liandao_common.yaml
+  - snow_shenyun_common.yaml
   - lua/snow/*
   - radical_pinyin.schema.yaml
   - radical_pinyin.dict.yaml

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "miraCommit": "2de1926298536d78d803de6d07f3dbb4a1f51a3e",
+  "luaCommit": "68f9c364a2d25a04c7d4794981d7c796b05ab627",
+  "luaVersion": "5.4",
+  "runtimes": {
+    "1.13.1": "1c23358157934bd6e6d6981f0c0164f05393b497",
+    "1.17.0": "33e78140250125871856cdc5b42ddc6a5fcd3cd4"
+  }
+}

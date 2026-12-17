@@ -1,3 +1,5 @@
+local runtime = require "snow.runtime"
+
 local snow = {
   kRejected = 0,
   kAccepted = 1,
@@ -39,6 +41,16 @@ snow.debug = false
 
 -- popping 用 engine:process_key 重投按键期间为 true，排在它前面的处理器会再收到一次同一个键
 snow.redispatching = false
+
+-- 键位图处理器按方案登记实际可用的独立触发键，供输入统计跳过这类界面操作。
+---@type table<string, integer>
+snow.keymap_keys = {}
+---@type table<string, KeyEvent>
+snow.shortcuts_keys = {}
+
+-- 桌面键位图 helper 的最近启动时刻；心跳尚未建立时用于限制重复启动。
+snow.keymap_helper_launch_time = 0
+snow.shortcuts_helper_launch_time = 0
 
 -- 顶屏、略码上屏时为转给下一次上屏的有效按键数（触发顶屏的键加上推回输入框的编码，或略码键），供输入统计扣除
 ---@type integer|nil
@@ -134,12 +146,12 @@ function snow.prepare(candidate, proxy)
   candidate._end = candidate._start + real_segment:len()
   -- 代理码里补出来的 ` `、`?`、`~` 也被 librime 算进了「全码匹配长度积分」
   -- （`quality_len / full_code_length`，见 script_translator.cc），于是带一个
-  -- 分隔符的二字词代理码（`dl km`）会比不带分隔符的多字词简拼（`dlkm`）凭空高出
+  -- 分隔符的二字词代理码（`dl xm`）会比不带分隔符的多字词简拼（`dlxm`）凭空高出
   -- 0.25，无论词频如何都稳压后者。这里把虚高减掉，让两路候选和键道直接查词
   -- 一样按词频排序。
   local real_input_length = proxy:gsub("[ ?~]", ""):len()
   local filler_length = proxy_segment:len() - real_segment:len()
-  if filler_length > 0 and real_input_length > 0 then
+  if runtime.quality_length and filler_length > 0 and real_input_length > 0 then
     candidate.quality = candidate.quality - filler_length / real_input_length
   end
   -- candidate.comment = candidate.comment .. (" [%f, %d, %d]"):format(candidate.quality, candidate._start, candidate._end)
@@ -171,6 +183,7 @@ function snow.table_from_tsv(path)
     if not content or not character then
       goto continue
     end
+    content = content:gsub("\r$", "")
     result[character] = content
     ::continue::
   end
@@ -205,10 +218,47 @@ end
 
 ---@type string
 snow.placeholder = "∅"
+---@type table<string, table<string, string>>
+snow.tsv_pool = snow.tsv_pool or {}
+---@type table<string, integer>
+snow.tsv_ref_counter = snow.tsv_ref_counter or {}
 ---@type table<string, LevelDb>
 snow.db_pool = snow.db_pool or {}
 ---@type table<string, integer>
 snow.ref_counter = snow.ref_counter or {}
+
+--- 多个组件共用同一份只读 TSV 表，避免重复加载并在 Lua 堆里堆积成千上万个子表。
+---@param path string
+---@return table<string, string>
+function snow.acquire_tsv(path)
+  local data = snow.tsv_pool[path]
+  if not data then
+    data = snow.table_from_tsv(path)
+    snow.tsv_pool[path] = data
+    snow.tsv_ref_counter[path] = 1
+  else
+    snow.tsv_ref_counter[path] = snow.tsv_ref_counter[path] + 1
+  end
+  return data
+end
+
+---@param path string|nil
+function snow.release_tsv(path)
+  if not path then
+    return
+  end
+  local count = snow.tsv_ref_counter[path]
+  if count == nil or count <= 0 then
+    return
+  end
+  count = count - 1
+  if count <= 0 then
+    snow.tsv_pool[path] = nil
+    snow.tsv_ref_counter[path] = nil
+  else
+    snow.tsv_ref_counter[path] = count
+  end
+end
 
 -- 调用方必须在 init 时把 name 记在 env 里，fini 时用记下的 name 来 release。
 -- 不能在 fini 里现取 env.engine.schema.schema_id：librime 的

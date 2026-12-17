@@ -1,0 +1,28 @@
+# Rime schema
+# encoding: utf-8
+
+__include: snow_bihua.schema.yaml:/
+
+schema:
+  schema_id: snow_lanpin_bihua
+  name: 冰雪兰拼笔画
+  version: "0.3.14"
+  author:
+    - 谭淞宸 <i@tansongchen.com>
+  description: |
+    用 ivuao 输入笔画，用于三拼反查
+
+__patch:
+  - patch
+  - snow_lanpin_bihua.custom:/patch?
+
+patch:
+  speller/alphabet: aiouv
+  speller/algebra:
+    - xform/[A-Z]+$//
+    - xlit/12345/ivuao/
+  translator/prism: snow_lanpin_bihua
+  translator/preedit_format: [xlit/ivuao/一丨丿丶乙/]
+  translator/comment_format:
+    - xform/[A-Z]+$//
+    - xlit/12345/ivuao/

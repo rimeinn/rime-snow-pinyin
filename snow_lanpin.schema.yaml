@@ -1,0 +1,316 @@
+# Rime schema
+# encoding: utf-8
+
+__include: snow_pinyin.schema.yaml:/
+
+schema:
+  schema_id: snow_lanpin
+  name: 冰雪兰拼
+  version: "0.3.14"
+  author:
+    - 谭淞宸 <i@tansongchen.com>
+    - 谢尘竹 <chzh_xie@foxmail.com>
+  description: |
+    带调拼音词顶功输入方案
+    双拼编码：10aaf1dda23f 21×21（M=41、D=2、V=5，QZ/ZQ 空桶）
+    冰雪兰拼与冰雪兰道共用 21×21 声韵布局，本方案使用调辅
+  dependencies:
+    - snow_pinyin
+    - radical_pinyin
+    - snow_lanpin_bihua
+    - snow_bushou
+    - snow_landao_jianpin
+
+keymap:
+  key: v
+  image: snow_lanpin.svg
+
+engine:
+  processors:
+    - lua_processor@*snow.statistics*processor
+    - ascii_composer
+    - lua_processor@*snow.keymap*shortcuts
+    - lua_processor@*snow.bracket*processor
+    - lua_processor@*snow.shape_processor
+    - lua_processor@*snow.select_character
+    - lua_processor@*snow.select_word_length
+    - lua_processor@*snow.popping
+    - recognizer
+    - lua_processor@*snow.schema_menu*processor
+    - lua_processor@*snow.keymap
+    - lua_processor@*snow.code_navigator
+    - lua_processor@*snow.user_dict
+    - lua_processor@*snow.history
+    - lua_processor@*snow.ascii_guard
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - affix_segmentor@schema_menu
+    - affix_segmentor@stroke
+    - affix_segmentor@pinyin
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - lua_translator@*snow.schema_menu*translator
+    - lua_translator@*snow.table_like*t12
+    - lua_translator@*snow.table_like*jianpin
+    - table_translator@stroke
+    - table_translator@radical
+    - script_translator@pinyin
+    - lua_translator@*snow.buffered
+    - lua_translator@*snow.datetime
+    - lua_translator@*snow.statistics*translator
+    - lua_translator@*snow.number
+    - lua_translator@*snow.unicode*translator
+    - lua_translator@*snow.calculator
+    - lua_translator@*snow.history
+  filters:
+    # 隐藏为补全音节而保留的 (sei1)、(zhei4) 一类占位候选。
+    - lua_filter@*snow.placeholder
+    - lua_filter@*snow.bihua
+    - reverse_lookup_filter@lookup_pinyin
+    - reverse_lookup_filter@lookup_sanpin
+    # 暂停简体原字优先排序；保留源码，取消注释即可恢复。
+    # - lua_filter@*snow.simplified
+    - lua_filter@*snow.fix
+    - lua_filter@*snow.shape_filter
+    - lua_filter@*snow.single_auxiliary_priority
+    - lua_filter@*snow.learned_priority
+    - lua_filter@*snow.short_character
+    - lua_filter@*snow.postpone
+    - lua_filter@*snow.bracket*filter
+    - simplifier
+    - uniquifier
+    - lua_filter@*snow.hint
+    - lua_filter@*snow.unicode*filter
+
+sanpin_algebra:
+  # 10aaf1dda23f；由 scripts/generate-layout-algebra.ts 生成。
+  - erase/^(hng|m|n|ng|ê)\d$/
+  - xform/(^| )r5(?= |$)/$1er5/
+  - xform/([jqx])uan(?=\d)/$1van/
+  - xform/([jqx])ue(?=\d)/$1ve/
+  - xform/([jqx])un(?=\d)/$1vn/
+  - xform/([jqx])u(?=\d)/$1v/
+  - xform/ue(?=\d)/ve/
+  - xform/(^| )yu/$1Yv/
+  - xform/(^| )(?=a)/$1R/
+  - xform/(^| )(?=e)/$1R/
+  - xform/(^| )(?=o)/$1R/
+  - xform/(^| )y/$1Y/
+  - xform/(^| )w/$1W/
+  - xform/(^| )ch/$1P/
+  - xform/(^| )sh/$1E/
+  - xform/(^| )zh/$1K/
+  - xform/(^| )b/$1B/
+  - xform/(^| )c/$1C/
+  - xform/(^| )d/$1D/
+  - xform/(^| )f/$1F/
+  - xform/(^| )g/$1G/
+  - xform/(^| )h/$1H/
+  - xform/(^| )j/$1J/
+  - xform/(^| )k/$1S/
+  - xform/(^| )l/$1L/
+  - xform/(^| )m/$1M/
+  - xform/(^| )n/$1N/
+  - xform/(^| )p/$1C/
+  - xform/(^| )q/$1Q/
+  - xform/(^| )r/$1R/
+  - xform/(^| )s/$1S/
+  - xform/(^| )t/$1T/
+  - xform/(^| )x/$1X/
+  - xform/(^| )z/$1Z/
+  - xform/iang(?=\d)/M/
+  - xform/iong(?=\d)/E/
+  - xform/uang(?=\d)/Q/
+  - xform/ang(?=\d)/M/
+  - xform/eng(?=\d)/T/
+  - xform/ian(?=\d)/L/
+  - xform/iao(?=\d)/Q/
+  - xform/ing(?=\d)/P/
+  - xform/ong(?=\d)/E/
+  - xform/uai(?=\d)/P/
+  - xform/uan(?=\d)/B/
+  - xform/van(?=\d)/T/
+  - xform/ai(?=\d)/K/
+  - xform/an(?=\d)/N/
+  - xform/ao(?=\d)/Z/
+  - xform/ei(?=\d)/Y/
+  - xform/en(?=\d)/L/
+  - xform/er(?=\d)/Y/
+  - xform/ia(?=\d)/D/
+  - xform/ie(?=\d)/C/
+  - xform/in(?=\d)/B/
+  - xform/iu(?=\d)/G/
+  - xform/ou(?=\d)/W/
+  - xform/ua(?=\d)/C/
+  - xform/ui(?=\d)/R/
+  - xform/un(?=\d)/X/
+  - xform/uo(?=\d)/J/
+  - xform/ve(?=\d)/K/
+  - xform/vn(?=\d)/H/
+  - xform/a(?=\d)/S/
+  - xform/e(?=\d)/D/
+  - xform/i(?=\d)/F/
+  - xform/o(?=\d)/G/
+  - xform/u(?=\d)/H/
+  - xform/v(?=\d)/R/
+  - xlit/QWERTYUIOPASDFGHJKLZXCVBNM/qwertyuiopasdfghjklzxcvbnm/
+  - xlit/12345/ivuao/
+
+jianpin:
+  dictionary: snow_pinyin
+  prism: snow_landao_jianpin
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+
+# 空桶只看系统词典，不受个人调频影响；词频 0/1 的大字集兜底读音由 Lua 忽略。
+vacancy:
+  dictionary: snow_pinyin
+  prism: snow_lanpin
+  canonical_format:
+    __include: /sanpin_algebra
+  packs:
+    - snow_pinyin.base
+    - snow_pinyin.ext
+    - snow_pinyin.tencent
+    - snow_pinyin.user
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
+
+word_length:
+  layout: 21x21
+
+speller:
+  alphabet: bpmfdtnlgkhjqxzcsrwyeBPMFDTNLGKHJQXZCSRWYEivuao
+  initials: bpmfdtnlgkhjqxzcsrwye
+  delimiter: " "
+  shape:
+  # 二／三／四字词的完整后置调码字位顺序为 12/213/21；三字词最多三辅，四字词最多两辅。
+    # 运行时空音码的 AA 是声声二字词；标准二字词辅序反向，每字取声调和首笔画，最多四辅。
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{0,3}$"
+      reject_combined_config: "translator/reserved_letter_pattern"
+      accept: "[ivuao]"
+      status: initial_pair
+    - vacant: true
+      match: "^[bpmfdtnlgkhjqxzcsrwye]{2}$"
+      match_shape: "^.{4,}$"
+      accept: "[ivuao]"
+      block: true
+    - match: "[bpmfdtnlgkhjqxzcsrywe][a-z][ivuao]?"
+      accept: "1"
+    - match_shape: "1"
+      accept: "[a-z]"
+    - match: "[bpmfdtnlgkhjqxzcsrywe][a-z][ivuao]"
+      accept: "[ivuao]"
+    - match: "[bpmfdtnlgkhjqxzcsrywe][a-z][ivuao]"
+      match_shape: ".+"
+      accept: "[ivuao]"
+  popping:
+    # 630、单字和三字词
+    - when: popping
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){1,3}[ivuao]+"
+      accept: "[bpmfdtnlgkhjqxzcsrywe]"
+    # 四字词和多字词
+    - when: popping
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){4,}[ivuao]*"
+      accept: "[bpmfdtnlgkhjqxzcsrywe]"
+    # 已有至少四个小写声母时，大写转成小写追加下一字的声母。
+    - when: popping
+      match: "(?=(?:[A-Z]*[a-z]){4})[bpmfdtnlgkhjqxzcsrywe][a-zA-Z]*"
+      accept: "[BPMFDTNLGKHJQXZCSRYWE]"
+      strategy: append
+    # 不足四个小写声母时，大写原样追加为前一字的韵母；仅服务三字及以上简拼。
+    - when: popping
+      match: "(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){0,2}[bpmfdtnlgkhjqxzcsrywe]"
+      accept: "[BPMFDTNLGKHJQXZCSRYWE]"
+      strategy: append_raw
+    # 顶标点
+    - match: ".*[^a-z0-9]"
+      accept: "[bpmfdtnlgkhjqxzcsrywe]"
+    # 标点大写顶
+    - match: ".*[a-z0-9]"
+      accept: "[^a-z0-9 ]"
+  algebra:
+    __include: /sanpin_algebra
+    __append:
+      # 先派生汉字入口；~ 字母伪音节必须等全码输入，不能被缩成 gc 或 g。
+      - abbrev/^([a-z]).+$/$1/ # 简拼
+      - derive/^([a-z]{2})[ivuao]$/$1/ # 汉字音节无声调
+      # 与键道共享二键基码，并统一追加轻声键 o；与轻声读音重合的字母槽由固顶优先覆盖。
+      - xform/~{1,2}([bpmfdtnlgkhjqxzcsrywe])/$1co/
+      - xform/~{1,2}v/xgo/
+      - xform/~{1,2}i/xlo/
+      - xform/~{1,2}u/xho/
+      - xform/~{1,2}o/xdo/
+      - xform/~{1,2}a/xwo/
+
+lookup_sanpin:
+  tags: [pinyin]
+  overwrite_comment: true
+  dictionary: snow_pinyin
+  comment_format:
+    __include: /sanpin_algebra
+
+__patch:
+  - patch
+  - snow_lanpin.custom:/patch?
+
+patch:
+  switches/+:
+    - options: [fluid, popping]
+      states: [整句, 四顶]
+      reset: 1
+    - name: buffered
+      states: [结束, 缓冲]
+      reset: 0
+    - name: unicode
+      states: [隐藏, 注解]
+      reset: 0
+    - name: add
+      states: [结束, 加词中]
+      reset: 0
+  translator/prism: snow_lanpin
+  translator/preedit_format: null
+  translator/enable_schema_user_dict: true
+  translator/user_dict_name: snow_lanpin_10aaf1dda23f_sb1
+  translator/shape_elements: snow_bushou
+  translator/shape_mapping: "radical_sanpin.txt"
+  # 这些天然空二码追加 o 后是保留字母全码，不能把 o 当作声声二字词辅码吞掉。
+  translator/reserved_letter_pattern: "^(?:pco|fco|zco|rco|wco|yco|xwo)$"
+  translator/t1_pattern: "[bpmfdtnlgkhjqxzcsrywe][a-z]?[ivuao]?"
+  translator/word_auxiliary_order: "12"
+  translator/three_word_auxiliary_order: "213"
+  translator/four_word_auxiliary_order: "21"
+  translator/t2_pattern: "[bpmfdtnlgkhjqxzcsrywe]{4}[ivuao]{0,2}"
+  translator/jianpin_pattern: "^(?:(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){3}[ivuao]{0,3}|(?:[bpmfdtnlgkhjqxzcsrywe][A-Z]?){4,}[ivuao]{0,2})$"
+  # 神韵四声母简拼碰撞较多；显式保留双字代理码原有的长度质量，避免简拼压过双字全码。
+  translator/t12_preserve_proxy_quality: true
+  # 与四拼一致：先顶出当前候选，再直接提交高频尾字。
+  # 一简字按 fixed 表固顶；;/ 作为可选的「的／了」强制上屏尾字键。
+  punctuator/half_shape/+:
+    ";": 的
+    "|": ；
+    "/": 了
+    "\\": 、
+  key_binder/bindings/+:
+    - { when: composing, accept: v, send: v }
+    - { when: always, accept: "Control+q", toggle: unicode }
+  menu/alternative_select_keys: "_23890"
+  stroke/prism: snow_lanpin_bihua
+  # u 前缀的独立笔画反查沿用调键序 IVUAO；主方案 B2 由 shape_filter 按形义序映射为 VIUOA。
+  stroke/preedit_format: [xlit/ivuao/一丨丿丶乙/]
