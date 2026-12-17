@@ -24,7 +24,7 @@ switches:
     reset: 1
   - name: chaifen
     states: [ 隐藏, 拆分 ]
-    reset: 0
+    reset: 1
   - name: unicode
     states: [ 隐藏, 注解 ]
     reset: 0
@@ -35,7 +35,7 @@ switches:
     states: [ 结束, 缓冲 ]
     reset: 0
   - name: add
-    states: [ 结束, 加词 ]
+    states: [ 结束, 加词中 ]
     reset: 0
   - name: ascii_mode
     reset: 0
@@ -48,11 +48,17 @@ switches:
 engine:
   processors:
     - lua_processor@*snow.statistics*processor
+    - lua_processor@*snow.qingyun_mode
     - ascii_composer
+    - lua_processor@*snow.keymap*shortcuts
     - lua_processor@*snow.select_character
     - lua_processor@*snow.popping
     - recognizer
+    - lua_processor@*snow.schema_menu*processor
     - lua_processor@*snow.user_dict
+    - lua_processor@*snow.history
+    - lua_processor@*snow.code_navigator
+    - lua_processor@*snow.ascii_guard
     - key_binder
     - lua_processor@*snow.editor
     - speller
@@ -64,22 +70,24 @@ engine:
     - ascii_segmentor
     - matcher
     - abc_segmentor
+    - affix_segmentor@schema_menu
     - affix_segmentor@pinyin
     - punct_segmentor
     - fallback_segmentor
   translators:
     - punct_translator
+    - lua_translator@*snow.schema_menu*translator
     - script_translator
     - script_translator@qingyun
     - table_translator@stroke
     - table_translator@radical
-    - script_translator@pinyin
+    - lua_translator@*snow.pinyin_reverse
     - lua_translator@*snow.datetime
     - lua_translator@*snow.statistics*translator
     - lua_translator@*snow.number
     - lua_translator@*snow.unicode*translator
     - lua_translator@*snow.calculator
-    - history_translator
+    - lua_translator@*snow.history
   filters:
     - lua_filter@*snow.placeholder
     - lua_filter@*snow.bihua
@@ -171,12 +179,14 @@ __patch:
   - snow_qingyun.custom:/patch?
 
 patch:
+  "punctuator/full_shape/`": null
+  "punctuator/half_shape/`": null
   radical/prefix: "`"
   radical/tag: pinyin
   # 完整部件码优先于同码的拼音词组，补全部件码仍接受补全降权。
   radical/initial_quality: 2
   lookup_pinyin/tags: [pinyin]
-  pinyin/tips: 〔拼音·笔画·部件〕
+  pinyin/tips: 〔音·笔·部〕
   pinyin/prefix: "`"
   recognizer/patterns/pinyin: "^`[a-z]*'?$"
   stroke/prefix: "`"
@@ -211,9 +221,8 @@ patch:
       - { when: has_menu, accept: 5, send_sequence: "{Shift+Right}{Shift+Right}{Shift+Right}" }
       - { when: has_menu, accept: 6, send_sequence: "{Shift+Right}{Shift+Right}{Shift+Right}{Shift+Right}" }
       - { when: has_menu, accept: 7, send_sequence: "{End}" }
-      - { when: always, accept: "Control+j", toggle: buffered }
       - { when: has_menu, accept: "Shift+Tab", toggle: character }
-      - { when: always, accept: "Control+u", toggle: unicode }
-      - { when: always, accept: "Control+t", toggle: chaifen }
+      - { when: always, accept: "Control+q", toggle: unicode }
+      - { when: always, accept: "Control+s", toggle: chaifen }
   menu/alternative_select_keys: "_23890"
   menu/page_size: 6

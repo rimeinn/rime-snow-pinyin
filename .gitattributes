@@ -1,0 +1,9 @@
+# Keep Biome-managed source and configuration files stable across platforms.
+/.gitattributes text eol=lf
+*.ts text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.jsonc text eol=lf
+lua/snow/keymaps/*.svg text eol=lf
+docs/*.svg text eol=lf
+lua/snow/shortcuts/*.svg text eol=lf

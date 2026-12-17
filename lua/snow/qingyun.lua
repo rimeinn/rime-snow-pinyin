@@ -6,36 +6,44 @@ local filter = {}
 
 ---@class QingyunEnv: Env
 ---@field fixed table<string, string>
----@field reverse_lookup table<string, string[]>
+---@field fixed_path string|nil
+---@field reverse_lookup table<string, string>
 ---@field lookup_pinyin ReverseLookup|nil
 ---@field memory Memory
 ---@field chaifen ReverseLookup|nil
----@field connection Connection
+---@field chaifen_cache table<string, string>
+---@field preedit_cache table<string, string>
 
 ---@param env QingyunEnv
 function filter.init(env)
-  env.fixed = snow.table_from_tsv(rime_api.get_user_data_dir() .. "/snow_qingyun.fixed.txt")
-  env.reverse_lookup = {}
+  env.fixed_path = rime_api.get_user_data_dir() .. "/snow_qingyun.fixed.txt"
+  env.fixed = snow.acquire_tsv and snow.acquire_tsv(env.fixed_path) or snow.table_from_tsv(env.fixed_path)
+  local reverse_lists = {}
   for code, content in pairs(env.fixed) do
     for word in content:gmatch("[^%s]+") do
-      if not env.reverse_lookup[word] then
-        env.reverse_lookup[word] = {}
+      local list = reverse_lists[word]
+      if not list then
+        list = {}
+        reverse_lists[word] = list
       end
-      table.insert(env.reverse_lookup[word], code)
-      table.sort(env.reverse_lookup[word])
+      list[#list + 1] = code
     end
   end
+  -- 反查值压平为空格分隔字符串，避免数千个常驻小表在每次按键翻译时拖慢 Lua GC。
+  env.reverse_lookup = {}
+  for word, list in pairs(reverse_lists) do
+    if #list > 1 then
+      table.sort(list)
+    end
+    env.reverse_lookup[word] = table.concat(list, " ")
+  end
+  reverse_lists = nil
   env.lookup_pinyin = ReverseLookup("snow_pinyin")
   env.memory = Memory(env.engine, env.engine.schema, "pinyin")
   env.chaifen = ReverseLookup("snow_qingyun_chaifen")
-  env.connection = env.engine.context.commit_notifier:connect(function(ctx)
-    local reset = env.engine.schema.config:get_int("switches/3/reset")
-    local target = reset == 1 and true or false
-    local current = ctx:get_option("character")
-    if current ~= target then
-      ctx:set_option("character", target)
-    end
-  end)
+  env.chaifen_cache = {}
+  env.preedit_cache = {}
+  collectgarbage()
 end
 
 ---@param candidate Candidate
@@ -43,28 +51,60 @@ local function is_pinyin(candidate)
   return candidate.preedit:sub(1, 1) == "["
 end
 
+local consonants = {
+  b = true, p = true, m = true, f = true, d = true, t = true, n = true, l = true,
+  g = true, k = true, h = true, j = true, q = true, x = true, z = true, c = true,
+  s = true, r = true, w = true, y = true, v = true,
+}
+
+local affixes = { "a", "o", "e", "i", "u", ";", ",", ".", "/" }
+
 ---@param candidate Candidate
-local function prettify_preedit(candidate)
-  local preedit = candidate.preedit
-  if preedit:sub(1, 1) == "[" then
-    preedit = preedit:sub(2, -2)
+---@param env QingyunEnv
+local function prettify_preedit(candidate, env)
+  local original = candidate.preedit
+  local cached = env.preedit_cache[original]
+  if cached then
+    candidate.preedit = cached
+    return
   end
-  -- 在连续声码之间补空格；避免为每个候选重新编译带前后查找的正则。
-  candidate.preedit = preedit:gsub("([bpmfdtnlgkhjqxzcsrwyv])([bpmfdtnlgkhjqxzcsrwyv]+)", function(first, rest)
-    return first .. rest:gsub(".", " %0")
-  end)
+  local preedit = original:sub(1, 1) == "[" and original:sub(2, -2) or original
+  local parts = {}
+  local previous = ""
+  for index = 1, preedit:len() do
+    local current = preedit:sub(index, index)
+    if consonants[previous] and consonants[current] then
+      table.insert(parts, " ")
+    end
+    table.insert(parts, current)
+    previous = current
+  end
+  candidate.preedit = table.concat(parts)
+  env.preedit_cache[original] = candidate.preedit
 end
 
 ---@param translation Translation
 ---@param env QingyunEnv
 function filter.func(translation, env)
   local count = 0
-  local input = snow.current(env.engine.context) or ""
-  local segment = env.engine.context.composition:toSegmentation():back()
-  local affix = { "a", "o", "e", "i", "u", ";", ",", ".", "/" }
-  local show_shortcut_hint = rime_api.regex_match(input, "[bpmfdtnlgkhjqxzcsrvwy]{1,2}")
-  local buffered = env.engine.context:get_option("buffered")
+  local context = env.engine.context
+  local input = snow.current(context) or ""
+  local segment = context.composition:toSegmentation():back()
+  local buffered = context:get_option("buffered")
+  local character_only = context:get_option("character")
+  local show_chaifen = context:get_option("chaifen")
+  local input_len = #input
+  local is_short_code = (input_len == 1 or input_len == 2)
+      and consonants[input:sub(1, 1)] == true
+      and (input_len == 1 or consonants[input:sub(2, 2)] == true)
+  local is_abc = segment and segment:has_tag("abc") or false
   for candidate in translation:iter() do
+    -- 历史候选与其他方案共用同一套排序和选择行为，不受清韵的
+    -- 缓冲、单字模式、拆分提示等候选加工影响。
+    if candidate.type == "history" then
+      yield(candidate)
+      goto continue
+    end
     if buffered and not is_pinyin(candidate) then
       local result = env.lookup_pinyin and env.lookup_pinyin:lookup(candidate.text) or ""
       ---@type Candidate[]
@@ -91,14 +131,13 @@ function filter.func(translation, env)
     if candidate.type == "sentence" and (not is_pinyin(candidate)) then
       goto continue -- 过滤掉冰雪清韵形码的组句候选
     end
-    local character_only = env.engine.context:get_option("character")
     if character_only and utf8.len(candidate.text) > 1 then
       goto continue
     end
-    if show_shortcut_hint then -- 生成一简十重提示
+    if is_short_code then -- 生成一简十重提示
       if count == 0 then
         local hint = ""
-        for _, letter in ipairs(affix) do
+        for _, letter in ipairs(affixes) do
           local code = input .. letter
           local word_list = env.fixed[code]
           if word_list then
@@ -113,7 +152,7 @@ function filter.func(translation, env)
           local c = Candidate("placeholder", candidate.start, candidate._end, "🈚️", hint)
           c.preedit = candidate.preedit
           count = count + 1
-          prettify_preedit(c)
+          prettify_preedit(c, env)
           yield(c)
           if not buffered then
             return
@@ -129,15 +168,15 @@ function filter.func(translation, env)
     elseif utf8.len(candidate.text) == 1 and (is_pinyin(candidate) or (segment and (segment:has_tag("pinyin") or segment:has_tag("stroke")))) then -- 生成反查提示
       local codes = env.reverse_lookup[candidate.text]
       if codes then
-        snow.comment(candidate, table.concat(codes, " "))
+        snow.comment(candidate, codes)
       end
     else
       local codes = env.reverse_lookup[candidate.text]
       if codes then
         local shorter_codes = {}
-        for _, code in ipairs(codes) do
-          if code:len() < input:len() then
-            table.insert(shorter_codes, code)
+        for code in codes:gmatch("[^%s]+") do
+          if #code < input_len then
+            shorter_codes[#shorter_codes + 1] = code
           end
         end
         if #shorter_codes > 0 then
@@ -145,18 +184,22 @@ function filter.func(translation, env)
         end
       end
     end
-    if env.engine.context:get_option("chaifen") then
-      local chaifen = env.chaifen and env.chaifen:lookup(candidate.text) or ""
+    if show_chaifen then
+      local chaifen = env.chaifen_cache[candidate.text]
+      if chaifen == nil then
+        chaifen = env.chaifen and env.chaifen:lookup(candidate.text) or ""
+        env.chaifen_cache[candidate.text] = chaifen
+      end
       if chaifen:len() > 0 then
         snow.comment(candidate, "~ " .. chaifen:gsub("-", " "))
       end
     end
-    if segment and segment:has_tag("abc") then
-      prettify_preedit(candidate)
+    if is_abc then
+      prettify_preedit(candidate, env)
     end
     yield(candidate)
     -- 普通模式一简十重只显示首个候选；缓冲模式仍需继续输出形码字的读音。
-    if show_shortcut_hint and not buffered then
+    if is_short_code and not buffered then
       return
     end
     ::continue::
@@ -173,11 +216,16 @@ end
 ---@param env QingyunEnv
 function filter.fini(env)
   env.fixed = nil
+  if snow.release_tsv then
+    snow.release_tsv(env.fixed_path)
+  end
+  env.fixed_path = nil
   env.reverse_lookup = nil
   env.lookup_pinyin = nil
   env.memory = nil
   env.chaifen = nil
-  env.connection:disconnect()
+  env.chaifen_cache = nil
+  env.preedit_cache = nil
   collectgarbage()
 end
 

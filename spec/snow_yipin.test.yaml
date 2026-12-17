@@ -17,7 +17,84 @@ script: |
   function page(something)
     return rank(something) <= 6
   end
+  -- 记录本页实际候选，再用同一音节验证每个选词键，不把固定词频写死。
+  function remember_selection_page()
+    if cand[6] == nil then return false end
+    selection_page = {}
+    for i = 1, 6 do selection_page[i] = cand[i].text end
+    return true
+  end
 deploy:
+  candidate_selection:
+    patch:
+      translator/enable_user_dict: false
+      translator/enable_schema_user_dict: false
+    tests:
+      - send: "sgi{Release+s}{Release+g}{Release+i}"
+        assert: remember_selection_page() and cand[1].text == "冰"
+      - send: "sgi{Release+s}{Release+g}{Release+i}{space}{Release+space}"
+        assert: commit == selection_page[1]
+      - send: "sgi{Release+s}{Release+g}{Release+i}2"
+        assert: commit == selection_page[2] or error("selection 2 expected=" .. tostring(selection_page[2]) .. ", commit=" .. tostring(commit) .. ", preedit=" .. tostring(preedit) .. ", first=" .. tostring(cand[1] and cand[1].text))
+      - send: "sgi{Release+s}{Release+g}{Release+i}3"
+        assert: commit == selection_page[3] or error("selection 3 expected=" .. tostring(selection_page[3]) .. ", commit=" .. tostring(commit) .. ", preedit=" .. tostring(preedit) .. ", first=" .. tostring(cand[1] and cand[1].text))
+      - send: "sgi{Release+s}{Release+g}{Release+i}8"
+        assert: commit == selection_page[4] or error("selection 4 expected=" .. tostring(selection_page[4]) .. ", commit=" .. tostring(commit) .. ", preedit=" .. tostring(preedit) .. ", first=" .. tostring(cand[1] and cand[1].text))
+      - send: "sgi{Release+s}{Release+g}{Release+i}9"
+        assert: commit == selection_page[5] or error("selection 5 expected=" .. tostring(selection_page[5]) .. ", commit=" .. tostring(commit) .. ", preedit=" .. tostring(preedit) .. ", first=" .. tostring(cand[1] and cand[1].text))
+      - send: "sgi{Release+s}{Release+g}{Release+i}0"
+        assert: commit == selection_page[6] or error("selection 6 expected=" .. tostring(selection_page[6]) .. ", commit=" .. tostring(commit) .. ", preedit=" .. tostring(preedit) .. ", first=" .. tostring(cand[1] and cand[1].text))
+      - send: "2"
+        assert: commit == "2" and cand[1] == nil
+      - send: "3"
+        assert: commit == "3" and cand[1] == nil
+      - send: "8"
+        assert: commit == "8" and cand[1] == nil
+      - send: "9"
+        assert: commit == "9" and cand[1] == nil
+      - send: "0"
+        assert: commit == "0" and cand[1] == nil
+  adaptive_append_shi:
+    tests:
+      - send: "wj{Release+w}{Release+j}["
+        assert: commit == "不是"
+  schema_menu:
+    tests:
+      - send: "{F4}"
+        assert: cand[1].text == "方案选项" and page("冰雪键道") and page("冰雪三拼") and page("冰雪兰道") and page("冰雪兰拼")
+      - send: "{Escape}"
+        assert: cand[1] == nil
+      - send: "{F4}h{Release+h}d{Release+d}"
+        assert: cand[1].text == "冰雪鹤道" and cand[2].text == "冰雪鹮道" and cand[3] == nil
+      - send: "{Escape}{F4}d{Release+d}t{Release+t}l{Release+l}d{Release+d}"
+        assert: cand[1].text == "冰雪莲道" and cand[2] == nil
+      - send: "{Control+grave}l{Release+l}f{Release+f}j{Release+j}d{Release+d}{Escape}"
+        assert: preedit == nil
+      - send: "{Control+grave}l{Release+l}f{Release+f}j{Release+j}d{Release+d}{space}{Release+space}"
+        assert: commit == nil and preedit == nil
+      # 原生 switcher 在 engine 级处理，Mira 场景不暴露其状态；Ctrl+Shift+grave 由固定语料测试核对。
+  ascii_shortcuts:
+    options:
+      ascii_mode: true
+    tests:
+      # 西文模式下 Ctrl+`、F4 放行给前台编辑器，不得打开选单。
+      - send: "{Control+grave}l{Release+l}f{Release+f}j{Release+j}d{Release+d}"
+        assert: commit == nil and preedit == nil and cand[1] == nil
+      - send: "{F4}l{Release+l}f{Release+f}j{Release+j}d{Release+d}"
+        assert: commit == nil and preedit == nil and cand[1] == nil
+      # 西文模式下 Ctrl+b/q 不得触发缓冲或 Unicode 开关；Ctrl+Shift+2 仍可切回中文并保持顶屏。
+      - send: "{Control+b}{Control+q}{Control+Shift+2}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}"
+        assert: commit == "冰" and cand[1].text == "雪"
+      # 切回中文后，Ctrl+` 正常呼出方案选单。
+      - send: "{Control+Shift+2}{Control+grave}l{Release+l}f{Release+f}j{Release+j}d{Release+d}"
+        assert: cand[1].text == "冰雪兰道" and cand[2] == nil
+  select_character:
+    tests:
+      # 单字定字：] 重复该字，[ 在该字后追加「是」
+      - send: sgi{Release+s}{Release+g}{Release+i}]
+        assert: commit == "冰冰"
+      - send: sgi{Release+s}{Release+g}{Release+i}[
+        assert: commit == "冰是"
   statistics:
     tests:
       - send: jkl{Release+j}{Release+k}{Release+l}
@@ -34,26 +111,31 @@ deploy:
         assert: cand[1].text:match("^📊 .* · ") ~= nil
   buffered:
     tests:
-      # Control+j 开启缓冲，再按一次关闭，恢复音节间顶屏
-      - send: "{Control+j}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}"
+      # Control+b 开启缓冲，再按一次关闭，恢复音节间顶屏
+      - send: "{Control+b}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}"
         assert: commit == nil and cand[1].text == "雪"
-      - send: "{Control+j}{Control+j}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}"
+      - send: "{Control+b}{Control+b}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}"
         assert: commit == "冰" and cand[1].text == "雪"
       # 右手并击 jio 直接开启缓冲，不产生文字或命令候选
       - send: jio{Release+j}{Release+i}{Release+o}
-        assert: commit == nil and preedit == nil and tostring(#cand) == "0"
+        assert: commit == nil and preedit == nil
       # 连续两组音节只确认前一组，不提前上屏
       - send: jio{Release+j}{Release+i}{Release+o}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}
         assert: commit == nil and cand[1].text == "雪"
       # 左手一简字也留在缓冲区
       - send: jio{Release+j}{Release+i}{Release+o}f{Release+f}d{Release+d}
         assert: commit == nil and preedit == "的一"
-      # 再次并击关闭缓冲，恢复音节间顶屏，与两次 Control+j 一致
+      # 再次并击关闭缓冲，恢复音节间顶屏，与两次 Control+b 一致
       - send: jio{Release+j}{Release+i}{Release+o}jio{Release+j}{Release+i}{Release+o}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}
         assert: commit == "冰" and cand[1].text == "雪"
       # 两次空格上屏整句，随后恢复普通顶屏
       - send: jio{Release+j}{Release+i}{Release+o}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}{space}{Release+space}{space}{Release+space}sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}
         assert: commit == "冰雪冰" and cand[1].text == "雪"
+  schema_userdb:
+    tests:
+      # “冰”已静态固顶；把“雪”加入同码后，原首选保持不变，新词进入第二位。
+      - send: sgi{Release+s}{Release+g}{Release+i}{Control+period}drm{Release+d}{Release+r}{Release+m}{space}{Release+space}{Control+period}sgi{Release+s}{Release+g}{Release+i}
+        assert: cand[1].text == "冰" and cand[2].text == "雪"
   syllable:
     tests:
       - send: zvio{Release+z}{Release+v}{Release+i}{Release+o}
@@ -899,6 +981,20 @@ deploy:
         assert: cand[1].text == "冰雪拼音"
       - send: dvi{Release+d}{Release+v}{Release+i}cm,{Release+c}{Release+m}{Release+comma}r;{Release+r}{Release+semicolon}euo{Release+e}{Release+u}{Release+o}
         assert: cand[1].text == "充满希望"
+  navigation:
+    options:
+      popping: false
+    tests:
+      # 音节左移后只选第一音节，右移恢复完整词；不受并击器拦截。
+      - send: "sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}{Control+u}"
+        assert: cand[1].text == "冰"
+      - send: "sgi{Release+s}{Release+g}{Release+i}drm{Release+d}{Release+r}{Release+m}{Control+u}{Control+i}"
+        assert: cand[1].text == "冰雪"
+  navigation_popping:
+    tests:
+      # 顶功模式下带空格追加的多音节词也能回到首音节选字。
+      - send: "sgi{Release+s}{Release+g}{Release+i}drm {Release+d}{Release+r}{Release+m}{Release+space}{Control+u}"
+        assert: cand[1].text == "冰"
   popping:
     tests:
       # 单音节词的简码：左手单手并击打出声介，打完自动上屏

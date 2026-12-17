@@ -1,0 +1,38 @@
+name: Build verified Mira cores
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: librime ${{ matrix.version }} + Lua 5.4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.13.1', '1.17.0']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify runtime validation guards
+        run: python3 -m unittest discover -s scripts/ci -p 'test_mira_runtime.py'
+      - uses: ./.github/actions/setup-mira
+        id: runtime
+        with:
+          version: ${{ matrix.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mira-runtime-proof-${{ matrix.version }}
+          path: ${{ steps.runtime.outputs.manifest }}
+  compare:
+    name: Require independent loaded cores
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mira-runtime-proof-*
+          path: output/mira-runtime-proofs
+      - run: python3 scripts/ci/mira-runtime.py compare output/mira-runtime-proofs

@@ -7,7 +7,8 @@ local snow = require "snow.snow"
 local processor = {}
 
 ---@class UserDictEnv: Env
----@field dict table<string, string[]>
+---@field dict table<string, string|string[]>
+---@field dict_path string|nil
 ---@field user_dict LevelDb|nil
 ---@field user_dict_name string
 ---@field add_word string
@@ -25,17 +26,18 @@ local processor = {}
 ---@param env UserDictEnv
 function processor.init(env)
   local config = env.engine.schema.config
-  env.dict = snow.read_dictionary(snow.get_dictionary_path(env))
+  env.dict_path = snow.get_dictionary_path(env)
+  env.dict = snow.acquire_tsv and snow.acquire_tsv(env.dict_path) or snow.read_dictionary(env.dict_path)
   if config:get_bool("translator/enable_schema_user_dict") then
     -- 记下方案名，fini 时 engine.schema 已是新方案，见 snow.get_db 的注释
-    env.user_dict_name = env.engine.schema.schema_id
+    env.user_dict_name = config:get_string("translator/user_dict_name") or env.engine.schema.schema_id
     env.user_dict = snow.get_db(env.user_dict_name)
   end
   env.add_word = ""
   env.add_input = ""
   env.add_index = 0
-  env.fix_key = KeyEvent("Control+semicolon")
-  env.add_key = KeyEvent("Control+apostrophe")
+  env.fix_key = KeyEvent("Control+slash")
+  env.add_key = KeyEvent("Control+period")
   env.up_key = KeyEvent("Control+bracketleft")
   env.down_key = KeyEvent("Control+bracketright")
   env.reset_key = KeyEvent("Control+backslash")
@@ -214,11 +216,20 @@ function processor.func(key_event, env)
     local value = snow.format(snow.encode(epoch, index))
     if processor.is_fixed(candidate) then
       local found = false
-      local entries = env.dict[input] or {}
-      for _, entry in ipairs(entries) do
-        if entry == word then
-          found = true
-          break
+      local entries = env.dict and env.dict[input]
+      if type(entries) == "string" then
+        for entry in entries:gmatch("[^%s]+") do
+          if entry == word then
+            found = true
+            break
+          end
+        end
+      elseif type(entries) == "table" then
+        for _, entry in ipairs(entries) do
+          if entry == word then
+            found = true
+            break
+          end
         end
       end
       local special_index = found and 0 or snow.DISABLE_INDEX
@@ -284,6 +295,10 @@ end
 ---@param env UserDictEnv
 function processor.fini(env)
   env.dict = nil
+  if snow.release_tsv then
+    snow.release_tsv(env.dict_path)
+  end
+  env.dict_path = nil
   if env.user_dict then
     env.user_dict = nil
     snow.release_db(env.user_dict_name)

@@ -1,0 +1,310 @@
+# Rime schema
+# encoding: utf-8
+
+# 沿用冰雪鹤道的飞码、形辅、空桶回收与候选处理；声调已经合入第二码。
+__include: snow_shenyun_common.yaml:/
+
+schema:
+  schema_id: snow_huandao
+  name: 冰雪鹮道
+  version: "0.3.14"
+  author:
+    - 吅吅大山
+    - 谭淞宸 <i@tansongchen.com>
+    - 谢尘竹 <chzh_xie@foxmail.com>
+  description: |
+    带调双拼＋键道形辅的 21×26 飞码式四码顶方案
+    T2126-QAZ7-M15-RP34-ER：qaz7 七列，记忆量 15/19，上排二三声、中排四声、下排一轻声
+    单字 AU 后最多四形辅；二／三／四字词形辅字位顺序为 21/12/42，最多六码
+    声辅声分支共用三字词 2123、四字词 214；重复字位继续取下一形辅
+  dependencies:
+    - snow_pinyin
+    - radical_pinyin
+    - snow_bihua
+    - snow_landao_chaifen
+
+shenyun_options:
+  auxiliary: shape
+
+keymap:
+  key: e
+  image: snow_huandao.svg
+
+shenyun_algebra:
+  # T2126-QAZ7-M15-RP34-ER；由 scripts/generate-huandao.ts 生成。
+  - erase/^(hm|hng|m|n|ng|ê)\d$/
+  - xform/(^| )r5(?= |$)/$1er5/
+  - xform/(^| )wang(?=\d)/$1Wuang/
+  - xform/(^| )weng(?=\d)/$1Wueng/
+  - xform/(^| )yang(?=\d)/$1Yiang/
+  - xform/(^| )ying(?=\d)/$1Ying/
+  - xform/(^| )yong(?=\d)/$1Yiong/
+  - xform/(^| )yuan(?=\d)/$1Yvan/
+  - xform/(^| )wai(?=\d)/$1Wuai/
+  - xform/(^| )wan(?=\d)/$1Wuan/
+  - xform/(^| )wei(?=\d)/$1Wuei/
+  - xform/(^| )wen(?=\d)/$1Wuen/
+  - xform/(^| )yan(?=\d)/$1Yian/
+  - xform/(^| )yao(?=\d)/$1Yiao/
+  - xform/(^| )yin(?=\d)/$1Yin/
+  - xform/(^| )you(?=\d)/$1Yiou/
+  - xform/(^| )yue(?=\d)/$1Yve/
+  - xform/(^| )yun(?=\d)/$1Yvn/
+  - xform/(^| )wa(?=\d)/$1Wua/
+  - xform/(^| )wo(?=\d)/$1Wuo/
+  - xform/(^| )wu(?=\d)/$1Wu/
+  - xform/(^| )ya(?=\d)/$1Yia/
+  - xform/(^| )ye(?=\d)/$1Yie/
+  - xform/(^| )yi(?=\d)/$1Yi/
+  - xform/(^| )yo(?=\d)/$1Yio/
+  - xform/(^| )yu(?=\d)/$1Yv/
+  - xform/([jqx])u/$1v/
+  - xform/ue(?=\d)/ve/
+  - xform/ui(?=\d)/uei/
+  - xform/iu(?=\d)/iou/
+  - xform/un(?=\d)/uen/
+  - xform/(^| )(?=a)/$1R/
+  - xform/(^| )(?=e)/$1R/
+  - xform/(^| )(?=o)/$1R/
+  - xform/(^| )ch/$1V/
+  - xform/(^| )sh/$1S/
+  - xform/(^| )zh/$1K/
+  - xform/(^| )b/$1B/
+  - xform/(^| )c/$1C/
+  - xform/(^| )d/$1D/
+  - xform/(^| )f/$1F/
+  - xform/(^| )g/$1G/
+  - xform/(^| )h/$1H/
+  - xform/(^| )j/$1J/
+  - xform/(^| )k/$1P/
+  - xform/(^| )l/$1L/
+  - xform/(^| )m/$1M/
+  - xform/(^| )n/$1N/
+  - xform/(^| )p/$1P/
+  - xform/(^| )q/$1Q/
+  - xform/(^| )r/$1R/
+  - xform/(^| )s/$1C/
+  - xform/(^| )t/$1T/
+  - xform/(^| )x/$1X/
+  - xform/(^| )z/$1Z/
+  - xform/iang1(?= |$)/C/
+  - xform/iang2(?= |$)/E/
+  - xform/iang3(?= |$)/E/
+  - xform/iang4(?= |$)/D/
+  - xform/iang5(?= |$)/C/
+  - xform/iong1(?= |$)/Z/
+  - xform/iong2(?= |$)/Q/
+  - xform/iong3(?= |$)/Q/
+  - xform/iong4(?= |$)/A/
+  - xform/iong5(?= |$)/Z/
+  - xform/uang1(?= |$)/C/
+  - xform/uang2(?= |$)/E/
+  - xform/uang3(?= |$)/E/
+  - xform/uang4(?= |$)/D/
+  - xform/uang5(?= |$)/C/
+  - xform/ueng1(?= |$)/M/
+  - xform/ueng2(?= |$)/O/
+  - xform/ueng3(?= |$)/O/
+  - xform/ueng4(?= |$)/L/
+  - xform/ueng5(?= |$)/M/
+  - xform/ang1(?= |$)/C/
+  - xform/ang2(?= |$)/E/
+  - xform/ang3(?= |$)/E/
+  - xform/ang4(?= |$)/D/
+  - xform/ang5(?= |$)/C/
+  - xform/eng1(?= |$)/M/
+  - xform/eng2(?= |$)/O/
+  - xform/eng3(?= |$)/O/
+  - xform/eng4(?= |$)/L/
+  - xform/eng5(?= |$)/M/
+  - xform/ian1(?= |$)/M/
+  - xform/ian2(?= |$)/U/
+  - xform/ian3(?= |$)/U/
+  - xform/ian4(?= |$)/J/
+  - xform/ian5(?= |$)/M/
+  - xform/iao1(?= |$)/X/
+  - xform/iao2(?= |$)/W/
+  - xform/iao3(?= |$)/W/
+  - xform/iao4(?= |$)/S/
+  - xform/iao5(?= |$)/X/
+  - xform/ing1(?= |$)/N/
+  - xform/ing2(?= |$)/I/
+  - xform/ing3(?= |$)/I/
+  - xform/ing4(?= |$)/K/
+  - xform/ing5(?= |$)/N/
+  - xform/iou1(?= |$)/B/
+  - xform/iou2(?= |$)/T/
+  - xform/iou3(?= |$)/T/
+  - xform/iou4(?= |$)/G/
+  - xform/iou5(?= |$)/B/
+  - xform/ong1(?= |$)/Z/
+  - xform/ong2(?= |$)/Q/
+  - xform/ong3(?= |$)/Q/
+  - xform/ong4(?= |$)/A/
+  - xform/ong5(?= |$)/Z/
+  - xform/uai1(?= |$)/B/
+  - xform/uai2(?= |$)/P/
+  - xform/uai3(?= |$)/P/
+  - xform/uai4(?= |$)/H/
+  - xform/uai5(?= |$)/B/
+  - xform/uan1(?= |$)/M/
+  - xform/uan2(?= |$)/U/
+  - xform/uan3(?= |$)/U/
+  - xform/uan4(?= |$)/J/
+  - xform/uan5(?= |$)/M/
+  - xform/uei1(?= |$)/M/
+  - xform/uei2(?= |$)/O/
+  - xform/uei3(?= |$)/O/
+  - xform/uei4(?= |$)/L/
+  - xform/uei5(?= |$)/M/
+  - xform/uen1(?= |$)/N/
+  - xform/uen2(?= |$)/I/
+  - xform/uen3(?= |$)/I/
+  - xform/uen4(?= |$)/K/
+  - xform/uen5(?= |$)/N/
+  - xform/van1(?= |$)/M/
+  - xform/van2(?= |$)/U/
+  - xform/van3(?= |$)/U/
+  - xform/van4(?= |$)/J/
+  - xform/van5(?= |$)/M/
+  - xform/ai1(?= |$)/B/
+  - xform/ai2(?= |$)/P/
+  - xform/ai3(?= |$)/P/
+  - xform/ai4(?= |$)/H/
+  - xform/ai5(?= |$)/B/
+  - xform/an1(?= |$)/M/
+  - xform/an2(?= |$)/U/
+  - xform/an3(?= |$)/U/
+  - xform/an4(?= |$)/J/
+  - xform/an5(?= |$)/M/
+  - xform/ao1(?= |$)/X/
+  - xform/ao2(?= |$)/W/
+  - xform/ao3(?= |$)/W/
+  - xform/ao4(?= |$)/S/
+  - xform/ao5(?= |$)/X/
+  - xform/ei1(?= |$)/M/
+  - xform/ei2(?= |$)/O/
+  - xform/ei3(?= |$)/O/
+  - xform/ei4(?= |$)/L/
+  - xform/ei5(?= |$)/M/
+  - xform/en1(?= |$)/N/
+  - xform/en2(?= |$)/I/
+  - xform/en3(?= |$)/I/
+  - xform/en4(?= |$)/K/
+  - xform/en5(?= |$)/N/
+  - xform/er1(?= |$)/Z/
+  - xform/er2(?= |$)/Q/
+  - xform/er3(?= |$)/Q/
+  - xform/er4(?= |$)/A/
+  - xform/er5(?= |$)/Z/
+  - xform/ia1(?= |$)/Z/
+  - xform/ia2(?= |$)/Q/
+  - xform/ia3(?= |$)/Q/
+  - xform/ia4(?= |$)/A/
+  - xform/ia5(?= |$)/Z/
+  - xform/ie1(?= |$)/M/
+  - xform/ie2(?= |$)/O/
+  - xform/ie3(?= |$)/O/
+  - xform/ie4(?= |$)/L/
+  - xform/ie5(?= |$)/M/
+  - xform/in1(?= |$)/B/
+  - xform/in2(?= |$)/P/
+  - xform/in3(?= |$)/P/
+  - xform/in4(?= |$)/H/
+  - xform/in5(?= |$)/B/
+  - xform/io1(?= |$)/N/
+  - xform/io2(?= |$)/I/
+  - xform/io3(?= |$)/I/
+  - xform/io4(?= |$)/K/
+  - xform/io5(?= |$)/N/
+  - xform/ou1(?= |$)/B/
+  - xform/ou2(?= |$)/T/
+  - xform/ou3(?= |$)/T/
+  - xform/ou4(?= |$)/G/
+  - xform/ou5(?= |$)/B/
+  - xform/ua1(?= |$)/Z/
+  - xform/ua2(?= |$)/Q/
+  - xform/ua3(?= |$)/Q/
+  - xform/ua4(?= |$)/A/
+  - xform/ua5(?= |$)/Z/
+  - xform/uo1(?= |$)/N/
+  - xform/uo2(?= |$)/I/
+  - xform/uo3(?= |$)/I/
+  - xform/uo4(?= |$)/K/
+  - xform/uo5(?= |$)/N/
+  - xform/ve1(?= |$)/M/
+  - xform/ve2(?= |$)/O/
+  - xform/ve3(?= |$)/O/
+  - xform/ve4(?= |$)/L/
+  - xform/ve5(?= |$)/M/
+  - xform/vn1(?= |$)/B/
+  - xform/vn2(?= |$)/P/
+  - xform/vn3(?= |$)/P/
+  - xform/vn4(?= |$)/H/
+  - xform/vn5(?= |$)/B/
+  - xform/a1(?= |$)/Z/
+  - xform/a2(?= |$)/Q/
+  - xform/a3(?= |$)/Q/
+  - xform/a4(?= |$)/A/
+  - xform/a5(?= |$)/Z/
+  - xform/e1(?= |$)/M/
+  - xform/e2(?= |$)/O/
+  - xform/e3(?= |$)/O/
+  - xform/e4(?= |$)/L/
+  - xform/e5(?= |$)/M/
+  - xform/i1(?= |$)/V/
+  - xform/i2(?= |$)/R/
+  - xform/i3(?= |$)/R/
+  - xform/i4(?= |$)/F/
+  - xform/i5(?= |$)/V/
+  - xform/o1(?= |$)/N/
+  - xform/o2(?= |$)/I/
+  - xform/o3(?= |$)/I/
+  - xform/o4(?= |$)/K/
+  - xform/o5(?= |$)/N/
+  - xform/u1(?= |$)/N/
+  - xform/u2(?= |$)/Y/
+  - xform/u3(?= |$)/Y/
+  - xform/u4(?= |$)/H/
+  - xform/u5(?= |$)/N/
+  - xform/v1(?= |$)/N/
+  - xform/v2(?= |$)/I/
+  - xform/v3(?= |$)/I/
+  - xform/v4(?= |$)/K/
+  - xform/v5(?= |$)/N/
+  - xlit/QWERTYUIOPASDFGHJKLZXCVBNM/qwertyuiopasdfghjklzxcvbnm/
+
+speller:
+  algebra:
+    __include: /shenyun_algebra
+    __append:
+      - abbrev/^([bpmfdtnlgkhjqwvxrzcsy]).+$/$1/
+      - abbrev/^([bpmfdtnlgkhjqwvxrzcsy]).+$/\U$1/
+      # SBS 内部代理：? 省略第二字音码；不属于实际输入字母表。
+      - abbrev/^[a-z]{2}$/?/
+
+shenyun:
+  prism: snow_huandao
+
+shenyun_sbs:
+  prism: snow_huandao
+
+vacancy:
+  prism: snow_huandao
+  canonical_format:
+    __include: /shenyun_algebra
+
+lookup_shenyun:
+  comment_format:
+    __include: /shenyun_algebra
+
+__patch:
+  - patch
+  - snow_huandao.custom:/patch?
+
+patch:
+  translator/prism: snow_huandao
+  translator/user_dict_name: snow_huandao_qaz7_m15_rp34_er
+  translator/word_auxiliary_order: "21"
+  translator/three_word_auxiliary_order: "12"
+  translator/four_word_auxiliary_order: "42"

@@ -4,6 +4,7 @@ import { 拼音词典发布页, 获取大字集拼音 } from "./lib/character-pi
 import { dataPath, rootPath } from "./lib/paths";
 import { checkPinyinReadings } from "./lib/pinyin-validation";
 import { VERSION } from "./version";
+import { withNeutralReadings } from "./lib/neutral-readings";
 
 async function main() {
 	const 通用规范拼音 = readFileSync(dataPath("tygf-pinyin.tsv"), "utf-8")
@@ -99,10 +100,14 @@ async function main() {
 		const 权重 = 0x4e00 <= 编码 && 编码 <= 0x9fff ? 1 : 0;
 		文件内容.push(`${汉字}\t${拼音}\t${权重}`);
 	}
-	writeFileSync(
-		process.argv[2] ?? rootPath("snow_pinyin.dict.yaml"),
-		文件内容.join("\n"),
+	const content = withNeutralReadings(文件内容.join("\n"), "characters");
+	checkPinyinReadings(
+		content
+			.split(/\r?\n/u)
+			.filter((line) => line.includes("\t") && !line.startsWith("#"))
+			.map((line) => line.split("\t")[1]),
 	);
+	writeFileSync(process.argv[2] ?? rootPath("snow_pinyin.dict.yaml"), content);
 
 	console.log(`增补拼音总数: ${增补拼音总数}`);
 }

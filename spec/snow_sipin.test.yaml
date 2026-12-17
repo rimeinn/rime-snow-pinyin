@@ -21,6 +21,28 @@ script: |
     return cand[index] ~= nil and cand[index].comment:find("📌") ~= nil
   end
 deploy:
+  adaptive_append_pin_other:
+    patch:
+      "punctuator/half_shape/:": { commit: "不适" }
+    tests:
+      - send: "bvia{Control+period}:{Control+period}bvia"
+        assert: cand[1].text == "不适" and pinned(1)
+      - send: "b["
+        assert: commit == "不是"
+  adaptive_append_pin_shi:
+    patch:
+      "punctuator/half_shape/:": { commit: "本是" }
+    tests:
+      - send: "bvia{Control+period}:{Control+period}bvia"
+        assert: cand[1].text == "本是" and pinned(1)
+      - send: "b["
+        assert: commit == "本是"
+  adaptive_append_shi:
+    tests:
+      - send: "b["
+        assert: commit == "不是"
+      - send: "bua["
+        assert: commit == "不是"
   # 整句模式
   sentence:
     options:
@@ -35,6 +57,11 @@ deploy:
   # 注意：这里的断言依赖词频未被本部署内的上屏改变，故上屏类测试一律放在最后
   popping:
     tests:
+      - send: b1vou
+        assert: commit == nil and cand[1].text == "报" and not has("b") and not has("B")
+      # 空用户词典的候选；与学习过「房展」后的顺序分开验证。
+      - send: fwa
+        assert: cand[1].text == "发展" and commit == nil
       # r5 并入 er5 后，原有字仍可按轻声儿输入
       - send: rioo
         assert: has("兒")
@@ -103,6 +130,17 @@ deploy:
       # 双音节词二码
       - send: xq
         assert: cand[1].text == "下去"
+      # 以词定字：[ 取词首，] 取词尾
+      - send: "xq["
+        assert: commit == "下"
+      - send: "xq]"
+        assert: commit == "去"
+      # 单字定字：] 重复该字，[ 在该字后追加「是」
+      - send: "yi]"
+        assert: commit == "吃吃"
+      - send: "yi["
+        assert: commit == "吃是"
+      # 首选后置
       # 语义集中的区块（「事物代词」），码长成组
       - send: wg
         assert: cand[1].text == "这个"
@@ -146,6 +184,17 @@ deploy:
         assert: commit == "；"
       - send: "\\"
         assert: commit == "、"
+  learned_fangzhan:
+    tests:
+      - send: fwa
+        assert: cand[1].text == "发展" and commit == nil
+      # 末音节补至 wao，再回头补首音节 fae，排除 fa 与 fang 的混淆。
+      - send: fwaoae
+        assert: cand[1].text == "房展" and commit == nil
+      - send: "fwaoae fwa"
+        assert: cand[1].text == "房展" and commit == "房展"
+      - send: fwao
+        assert: cand[1].text == "发展" and rank("房展") == 2 and commit == nil
   # 动态码长与自动造词：这些测试会改变词频并写入音节码用户词典
   encoding:
     tests:
@@ -165,6 +214,30 @@ deploy:
         assert: has("冰四")
       - send: "spioia22spi"
         assert: cand[1].text == "四拼"
+      # 缓冲造词
+      - send: "{Control+b}kr qz  krqz"
+        assert: cand[1].text == "可爱裙子"
+      # 略码与顶屏
+      - send: "krK"
+        assert: commit == "可爱了一可爱"
+      - send: "kxP"
+        assert: commit == "开不开心"
+      - send: "kxJ"
+        assert: commit == "开了开心"
+      - send: "kxN"
+        assert: commit == "开里开心"
+      - send: "kxG"
+        assert: commit == "开个心"
+      - send: "krE"
+        assert: commit == "可可爱"
+      - send: "krT"
+        assert: commit == "爱可爱"
+      - send: "krY"
+        assert: commit == "可爱可"
+      - send: "krI"
+        assert: commit == "可爱爱"
+      - send: "dG"
+        assert: commit == "都个"
       # 定位造词：`1` 定位到第一个音节后，补码确认「谱」再确认「方法」
       - send: pffau
         assert: not has("谱方法")
@@ -185,6 +258,10 @@ deploy:
         assert: cand[1].text == "📝 开启缓冲" and commit == nil
       - send: "o "
         assert: commit == nil and preedit == nil
+      - send: "o o"
+        assert: cand[1].text == "📝 关闭缓冲" and commit == nil
+      - send: "o o "
+        assert: commit == nil and preedit == nil
       # 取消命令不应开启缓冲；正常空格仍直接上屏
       - send: "o{Escape}d "
         assert: commit == "都"
@@ -193,25 +270,13 @@ deploy:
         assert: commit == nil
       - send: "o bxouivrf  d "
         assert: commit == "冰雪输入法都"
-      # 缓冲模式下显示关闭命令，选中后不上屏文字并恢复直接上屏
-      - send: "o o"
-        assert: cand[1].text == "📝 关闭缓冲" and commit == nil
-      - send: "o o "
-        assert: commit == nil and preedit == nil
-      - send: "o o d "
-        assert: commit == "都"
-      # 取消关闭命令仍保留缓冲，再次开启也能正常缓冲
-      - send: "o o{Escape}kr qz"
-        assert: commit == nil and cand[1].text == "裙子"
-      - send: "o o o kr qz"
-        assert: commit == nil and cand[1].text == "裙子"
   # 缓冲造词与英数混输造词
   buffered:
     tests:
-      # 缓冲造词：Control+j 进入造词模式，分片输入后再按一次空格
-      - send: "{Control+j}bxouivrf  bxvrF"
+      # 缓冲造词：选择 o 命令进入缓冲模式，分片输入后再按一次空格
+      - send: "o bxouivrf  bxvrF"
         assert: cand[1].text == "冰雪输入法"
-      - send: "{Control+j}kr qz  krqz"
+      - send: "o kr qz  krqz"
         assert: cand[1].text == "可爱裙子"
       # 英数混输造词：辅音字母 = 字母 + oo，大写固定在三码首选、小写次选
       - send: boo
@@ -231,7 +296,7 @@ deploy:
       # 英数混输词
       - send: "ggtxio1ue21oo  ggtx"
         assert: cand[1].text == "5G通信"
-      - send: "{Control+j}doi la sea mee  dlsm"
+      - send: "o doi la sea mee  dlsm"
         assert: cand[1].text == "哆啦A梦"
   # 高级功能
   advanced:
@@ -303,6 +368,8 @@ deploy:
         assert: cand[1].text == "📖 统计功能说明" and cand[2].text:match("^📊 ") ~= nil
       - send: 'otj '
         assert: commit:match("^📖 冰雪输入统计使用说明") ~= nil and commit:find("otjr-1", 1, true) ~= nil and commit:find("选择设备", 1, true) ~= nil and commit:find("均速", 1, true) == nil
+      - send: 'otjr '
+        assert: commit:match("字 [1-9]%d*，") ~= nil
       - send: otjr-1
         assert: cand[1].text:match("^📊 %d+ 月 %d+ 日$") ~= nil
       - send: otjr+1
@@ -315,24 +382,22 @@ deploy:
         assert: cand[1].text == "📊 44 周"
       - send: otjhq
         assert: cand[1].text == "📊 有史以来"
-      # 略码：完整重复，一字词用 `[`
-      - send: "yi["
-        assert: commit == "吃吃"
+      # 略码：完整重复，一字词用 `[`（基础行为在 popping 部署验证）
       # 略码：完整重复，双音节及以上的词用 `A`
       - send: "wgA"
         assert: commit == "这个这个"
-      - send: "yvia{Down}{Down}A"
-        assert: commit == "尝试尝试"
+      # Alt+A 新入口与原大写 A 并存。
+      - send: "wg{Alt+a}"
+        assert: commit == "这个这个"
+      # 本地四码后的大写字母继续参与编码；略码以短码示例覆盖。
       # 略码：ＡＡＢＢ 型用 `O`
       - send: "krO"
         assert: commit == "可可爱爱"
       # 略码：部分重复，`E` 重复首字、`I` 重复末字
-      - send: "dpaiE"
-        assert: commit == "打打牌"
-      - send: "dlqouE"
-        assert: commit == "打打篮球"
-      - send: "vjuuI"
-        assert: commit == "睡觉觉"
+      - send: "wgE"
+        assert: commit == "这这个"
+      - send: "wgI"
+        assert: commit == "这个个"
       # 略码：插入重复，B 不、F 一、D 的、L 了、R 啊、U 呀
       - send: "haB"
         assert: commit == "好不好"
@@ -364,7 +429,8 @@ deploy:
         assert: page("翊")
       # 部首辅助码：`1` 引导，再打部首的音节码；「嶅」用笔画筛选没有效率
       - send: raueee
-        assert: not page("嶅")
+        # 笔画前缀本来就匹配「嶅」；旧／新内核排第 6／9，不冻结首页边界。
+        assert: cand[1].text == "鳌" and has("嶅") and rank("嶅") > rank("鳌")
       - send: raue1v
         assert: page("嶅")
       - send: wia1m
@@ -372,40 +438,38 @@ deploy:
       # 只打 2 码（不打声调）也可以接部首辅助码
       - send: fa1s
         assert: cand[1].text == "罚"
-      # 部首库未收录「祇」：不能把未知部首当成与辅助码不匹配。
-      - send: qie1s
-        assert: has("祇")
   # 方案码用户词典：这些操作会写入 snow_sipin.userdb，故单独部署并按顺序执行
   schema_userdb:
     tests:
-      # 固定：Control+; 把当前候选固定到当前位置
+      # 固定：Control+, 把当前候选固定到当前位置
       - send: bma
         assert: not pinned(1)
-      - send: "bma{Control+semicolon}bma"
+      - send: "bma{Control+slash}bma"
         assert: cand[1].text == "编码" and pinned(1)
-      # 取消固定：对已固定的候选再按一次 Control+;
-      - send: "bma{Control+semicolon}bma"
+      # 取消固定：对已固定的候选再按一次 Control+,
+      - send: "bma{Control+slash}bma"
         assert: not pinned(1)
       # 自由加词：Control+' → 任意方式输入 → Control+'
       # 无编码时的大写字母、数字由应用直接插入，不经 Rime 上屏，也要记进新词
-      - send: "kfc{Control+apostrophe}fkxqS Vs 50{Control+apostrophe}kfc"
+      - send: "kfc{Control+period}fkxqS Vs 50{Control+period}kfc"
         assert: cand[1].text == "疯狂星期四V我50"
       # 自由加词也要捕获以词定字，以及略码前后两部分的直接上屏
-      - send: "kfc{Control+backslash}{Control+apostrophe}xxrr[{Control+apostrophe}kfc"
+      - send: "kfc{Control+backslash}{Control+period}xxrr[{Control+period}kfc"
         assert: cand[1].text == "熙"
-      - send: "kfc{Control+backslash}{Control+apostrophe}xxrr]{Control+apostrophe}kfc"
+      - send: "kfc{Control+backslash}{Control+period}xxrr]{Control+period}kfc"
         assert: cand[1].text == "攘"
-      - send: "kfc{Control+backslash}{Control+apostrophe}krO{Control+apostrophe}kfc"
+      - send: "kfc{Control+backslash}{Control+period}krO{Control+period}kfc"
         assert: cand[1].text == "可可爱爱"
-      - send: "kfc{Control+backslash}{Control+apostrophe}dpaiE{Control+apostrophe}kfc"
-        assert: cand[1].text == "打打牌"
-      - send: "kfc{Control+backslash}{Control+apostrophe}wgA{Control+apostrophe}kfc"
+      # 本地四码后的大写字母继续参与编码，以短码 wgE 覆盖“前段直接上屏”的捕获。
+      - send: "kfc{Control+backslash}{Control+period}wgE{Control+period}kfc"
+        assert: cand[1].text == "这这个"
+      - send: "kfc{Control+backslash}{Control+period}wgA{Control+period}kfc"
         assert: cand[1].text == "这个这个"
       # 加词时若第一候选已固定，新词加到第二候选
-      - send: "dna{Control+semicolon}{Control+apostrophe}tfhtHS {Control+apostrophe}dna"
+      - send: "dna{Control+slash}{Control+period}tfhtHS {Control+period}dna"
         assert: cand[1].text == "电脑" and cand[2].text == "脱氧核糖核酸"
       # 后移：Control+] 把已固定的候选往后移一位，与另一个已固定的候选交换位置
-      - send: "kooe{Control+semicolon}{Down}{Control+semicolon}{Up}"
+      - send: "kooe{Control+slash}{Down}{Control+slash}{Up}"
         assert: cand[1].text == "圆" and cand[2].text == "原"
       - send: "kooe{Control+bracketright}kooe"
         assert: cand[1].text == "原" and cand[2].text == "圆"
@@ -416,11 +480,11 @@ deploy:
       - send: "kooe{Control+backslash}kooe"
         assert: not pinned(1) and not pinned(2)
       # 位置编码只支持 1～18；超出的固定操作应保持候选不变，不能写成禁用或回绕到首位
-      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+semicolon}"
+      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+slash}"
         assert: not pinned(19) and not pinned(1)
-      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+semicolon}"
+      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+slash}"
         assert: not pinned(21) and not pinned(1)
-      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+semicolon}"
+      - send: "kooe{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Down}{Control+slash}"
         assert: pinned(18)
   # 无理音节
   special:

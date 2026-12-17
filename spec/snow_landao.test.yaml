@@ -1,0 +1,652 @@
+schema: snow_landao
+source_dir: ..
+script: |
+  function failure_probe()
+    local parts = { "preedit=" .. tostring(preedit), "commit=" .. tostring(commit) }
+    for index = 1, math.min(12, #cand) do
+      parts[#parts + 1] = tostring(index) .. ":" .. cand[index].text .. "/" .. cand[index].comment
+    end
+    return table.concat(parts, " | ")
+  end
+  function rank(something)
+    for i, v in ipairs(cand) do
+      if v.text == something then return i end
+    end
+    return math.huge
+  end
+  function has(something)
+    return rank(something) < math.huge
+  end
+  function page(something)
+    return rank(something) <= 6
+  end
+  function pinned(index)
+    return cand[index] ~= nil and cand[index].comment:find("📌") ~= nil
+  end
+  function eq(left, right)
+    print("Left  = " .. tostring(left))
+    print("Right = " .. tostring(right))
+    return left == right
+  end
+  function pair_comment(text)
+    for _, candidate in ipairs(cand) do
+      if candidate.text == text then return candidate.comment end
+    end
+    return ""
+  end
+  function pair_probe()
+    local parts = { "preedit=" .. tostring(preedit), "commit=" .. tostring(commit) }
+    for index = 1, math.min(16, #cand) do
+      parts[#parts + 1] = tostring(index) .. ":" .. cand[index].text .. "/" .. cand[index].comment
+    end
+    return table.concat(parts, " | ")
+  end
+
+  function bracket_standard_order(remember)
+    local texts = {}
+    for index, candidate in ipairs(cand) do texts[index] = candidate.text end
+    local value = table.concat(texts, "|")
+    if remember then bracket_standard = value; bracket_standard_top = cand[1].text; return true end
+    return value == bracket_standard
+  end
+
+  function connection_navigation(remember)
+    local state = { tostring(commit), tostring(preedit) }
+    for _, candidate in ipairs(cand) do state[#state + 1] = candidate.text .. "/" .. candidate.comment end
+    local value = table.concat(state, "|")
+    if remember then connection_navigation_state = value; return commit ~= nil end
+    return value == connection_navigation_state
+  end
+
+deploy:
+  connection_navigation:
+    tests:
+      - send: "b[{Left}{Right} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+y}{Control+o} "
+        assert: connection_navigation(false)
+      - send: "b[{Down} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+j} "
+        assert: connection_navigation(false)
+      - send: "b[{Down}{Up} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+j}{Control+k} "
+        assert: connection_navigation(false)
+      - send: "b[{Down}{Down}{Up}{Up} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+l}{Control+h} "
+        assert: connection_navigation(false)
+      - send: "b[{Page_Down}{Page_Up} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+comma}{Control+m} "
+        assert: connection_navigation(false)
+      - send: "b[{Down}{Up}{BackSpace} "
+        assert: connection_navigation(true)
+      - send: "b[{Control+j}{Control+k}{BackSpace} "
+        assert: connection_navigation(false)
+
+  auxiliary_display:
+    tests:
+      - send: bav
+        assert: cand[1].text == "不敢" and preedit == "b 形 Av" and cand[1].comment:find("形 A₂v₂", 1, true) ~= nil
+  bracket_pending_static:
+    tests:
+      - send: "bh[v{BackSpace}"
+        assert: commit == nil and cand[1].text == "不是"
+      - send: "bhv[{BackSpace}"
+        assert: commit == nil and not cand[1].comment:find("__", 1, true)
+      - send: "bs["
+        assert: commit == nil and cand[1].text == "坝上" and cand[1].comment:find("__上", 1, true)
+      - send: "blef"
+        assert: bracket_standard_order(true)
+      - send: "b["
+        assert: commit == nil and cand[1].text == "不是" and cand[2].text == "便是"
+      - send: "b[{BackSpace}"
+        assert: commit == nil and not cand[1].comment:find("__", 1, true)
+      - send: "b[2"
+        assert: commit == "便是"
+      - send: "blef"
+        assert: bracket_standard_order(false)
+      - send: "b["
+        assert: commit == nil and cand[1].text == "不是"
+      - send: "b[b"
+        assert: commit == "不是"
+      - send: "b[{Escape}"
+        assert: commit == nil and tostring(#cand) == "0"
+      - send: "blef b["
+        assert: commit == bracket_standard_top and cand[1].text == "不是"
+
+  easy_shortcut_priority:
+    patch:
+      translator/enable_user_dict: false
+      translator/enable_schema_user_dict: false
+    tests:
+      - send: "r]"
+        assert: (commit == "人人") or error(failure_probe())
+      - send: "rlrl"
+        assert: (commit == nil and cand[1].text ~= "人人" and has("人人")) or error(failure_probe())
+      - send: "bfjq"
+        assert: (commit == nil and cand[1].text == "比较") or error(failure_probe())
+  functional_shortcuts:
+    tests:
+      - send: "go"
+        assert: cand[1].text == "跟" and commit == nil
+      - send: "yv"
+        assert: (cand[1].text == "要" and commit == nil) or error(failure_probe())
+      - send: "suo"
+        assert: cand[1].text == "似乎" and commit == nil
+      - send: "suob"
+        assert: commit == "似乎"
+      - send: "yu"
+        assert: cand[1].text == "用" and commit == nil
+      - send: "du"
+        assert: cand[1].text == "多" and commit == nil
+  standard_base_promotion:
+    tests:
+      - send: "rt"
+        assert: cand[1].text == "扔"
+      - send: "wy"
+        assert: cand[1].text == "喂"
+      - send: "xl"
+        assert: (cand[1].text == "线") or error(failure_probe())
+  shengbi_shortcuts:
+    patch:
+      translator/enable_user_dict: false
+      translator/enable_schema_user_dict: false
+    tests:
+      - send: bi
+        assert: cand[1].text == "把" and preedit == "b 形 I"
+      - send: bib
+        assert: commit == "把" and cand[1].text == "不"
+      - send: "bi."
+        assert: commit == "把。"
+      - send: "bi{BackSpace}"
+        assert: cand[1].text == "不"
+      - send: "bs"
+        assert: (cand[1].text ~= "把" and has("把")) or error(failure_probe())
+      - send: "bva"
+        assert: (cand[1].text == "比较") or error(failure_probe())
+      - send: "bva{Page_Down}{Page_Up}"
+        assert: cand[1].text == "比较"
+      - send: "bva{BackSpace}"
+        assert: cand[1].text == "比"
+      - send: "bvab"
+        assert: commit == "比较" and cand[1].text == "不"
+      - send: "bii"
+        assert: cand[1].text == "毕业"
+      - send: "bii{BackSpace}"
+        assert: cand[1].text == "把"
+      - send: "bjva"
+        assert: (cand[1].text ~= "比较" and has("比较")) or error(pair_probe())
+      - send: "bfjq"
+        assert: has("比较")
+  short_aux_unpin:
+    tests:
+      # 取消声辅辅的默认固顶后，原生单字填充会被词长过滤，不留下「∅」占位。
+      - send: "bva{Control+slash}"
+        assert: tostring(#cand) == "0"
+      - send: "bva"
+        assert: tostring(#cand) == "0"
+      - send: "bva{BackSpace}"
+        assert: cand[1].text == "比"
+  unique_shortcut_ownership:
+    patch:
+      translator/enable_user_dict: false
+      translator/enable_schema_user_dict: false
+    tests:
+      # SS／SSB／SBB 联合去重：三键以内回收重复简词，四码以上声声补辅让位并保留，标准四码保留。
+      - send: "yx"
+        assert: cand[1].text == "一些"
+      - send: "yxo"
+        assert: (cand[1].text == "也许" and not has("一些")) or error(pair_probe())
+      - send: "yxi"
+        assert: (cand[1].text == "有些" and not has("一些") and not has("也许")) or error(pair_probe())
+      - send: "yxoa"
+        assert: (cand[1].text ~= "也许" and has("也许")) or error(pair_probe())
+      - send: "yxoaai"
+        assert: (has("也许") and commit == nil) or error(pair_probe())
+      - send: "kva"
+        assert: cand[1].text == "直到"
+      - send: "kfdz"
+        assert: has("直到")
+  shengbi_sentence:
+    options:
+      popping: false
+    patch:
+      translator/enable_user_dict: false
+      translator/enable_schema_user_dict: false
+    tests:
+      - send: "bs"
+        assert: (cand[1].text ~= "把" and has("把")) or error(failure_probe())
+  shengbi_buffered:
+    tests:
+      - send: "{Control+b}bibi  "
+        assert: commit == "把把"
+  suffix_shortcut_dedup:
+    tests:
+      - send: "l"
+        assert: cand[1].text == "来"
+      - send: "l/"
+        assert: commit == "来了"
+      - send: "d;"
+        assert: (commit == "都的") or error(failure_probe())
+  adaptive_append_shi:
+    tests:
+      - send: "b["
+        assert: commit == nil and cand[1].text == "不是"
+      - send: "bh["
+        assert: commit == nil and cand[1].text == "不是"
+  short_shape_and_stroke_sources:
+    tests:
+      - send: yfaa
+        assert: commit == nil and cand[1].text == "乙"
+  auxiliary_literal_exclusion:
+    tests:
+      - send: "xgvvi"
+        assert: (commit == nil and not has("V") and not has("v")) or error(failure_probe())
+      - send: "xpvvi"
+        # 无形码兜底字的原生顺序随内核变化；保留目标及「刑」的实际匹配位次。
+        assert: (commit == nil and has("垶") and cand[2].text == "刑") or error(failure_probe())
+      - send: "xpvvii"
+        assert: (commit == nil and cand[3].text == "刑") or error(failure_probe())
+      - send: "qfviua"
+        assert: (commit == nil and has("倛") and cand[2].text == "欺" and not has("7")) or error(pair_probe())
+  word_length_selection:
+    tests:
+      - send: "rgkn{less}"
+        assert: commit == "人工智能"
+      - send: "rLgEkFn{Shift+comma}"
+        assert: commit == "人工智能"
+      - send: "sxfk{greater}"
+        assert: commit == "科学发展观"
+      # 不足四主码时沿用原有书名号行为。
+      - send: "d{less}"
+        assert: (commit == "都《") or error(failure_probe())
+  entry_contract:
+    tests:
+      # 生僻字退出三级固顶后仍可通过合法音形码找到。
+      - send: pdo
+        assert: has("㬚")
+  traditional_entry_contract:
+    options:
+      traditionalization: true
+    tests:
+      - send: l
+        assert: cand[1].text == "來"
+  schema_menu:
+    tests:
+      - send: "{F4}"
+        assert: cand[1].text == "方案选项" and page("冰雪键道") and page("冰雪三拼") and page("冰雪兰道") and page("冰雪兰拼")
+      - send: "{Escape}"
+        assert: cand[1] == nil
+      - send: "{F4}jd"
+        assert: cand[1].text == "冰雪键道" and cand[2] == nil
+      - send: "{Escape}{Control+grave}dtld"
+        assert: cand[1].text == "冰雪莲道" and cand[2] == nil
+      - send: "{Escape}{F4}ld"
+        assert: cand[1].text == "冰雪兰道" and cand[2].text == "冰雪莲道" and cand[3] == nil
+      - send: "{Escape}{F4}dthd"
+        assert: cand[1].text == "冰雪鹮道" and cand[2] == nil
+      - send: "{Escape}{F4}lp"
+        assert: cand[1].text == "冰雪兰拼" and cand[2] == nil
+      - send: "{Escape}{F4}hd"
+        assert: cand[1].text == "冰雪鹤道" and cand[2].text == "冰雪鹮道" and cand[3] == nil
+      - send: "{Escape}{F4}hp"
+        assert: cand[1].text == "冰雪鹤拼" and cand[2] == nil
+      - send: "{Control+grave}lfjd{Escape}"
+        assert: preedit == nil
+      - send: "{Control+grave}lfjd{space}"
+        assert: commit == nil and preedit == nil
+      # 原生 switcher 在 engine 级处理，Mira 场景不暴露其状态；Ctrl+Shift+grave 由固定语料测试核对。
+  ascii_shortcuts:
+    options:
+      ascii_mode: true
+    tests:
+      # 西文模式下 Ctrl+`、F4 放行给前台编辑器，不得打开选单。
+      - send: "{Control+grave}lfjd"
+        assert: commit == nil and preedit == nil and cand[1] == nil
+      - send: "{F4}lfjd"
+        assert: commit == nil and preedit == nil and cand[1] == nil
+      # 西文模式下 Ctrl+b/q/s 及 Ctrl+Shift+3/4/5 不得触发 Rime 开关；Ctrl+Shift+2 仍可切回中文。
+      - send: "{Control+b}{Control+q}{Control+s}{Control+Shift+3}{Control+Shift+4}{Control+Shift+5}{Control+Shift+2}o"
+        assert: cand[1].text == "📝 开启缓冲" and commit == nil
+      # 切回中文后，Ctrl+` 正常呼出方案选单。
+      - send: "{Control+Shift+2}{Control+grave}lfjd"
+        assert: cand[1].text == "冰雪兰道" and cand[2] == nil
+  sentence:
+    patch:
+      'switches/@4/reset': 0
+    tests:
+      - send: bpxkcbyb
+        assert: cand[1].text == "冰雪拼音"
+  popping:
+    tests:
+      # 三等分：实际 231 形辅为 uuv；sdfu 已消耗第二字首辅，提示只保留第三、一字。
+      - send: sdf
+        assert: has("三等分") and pair_comment("三等分"):find("形 U₂u₃", 1, true) ~= nil
+      - send: sdfu
+        assert: has("三等分") and pair_comment("三等分"):find("形 U₃v₁", 1, true) ~= nil
+      - send: sdfuu
+        assert: has("三等分") and pair_comment("三等分"):find("形 V₁", 1, true) ~= nil
+      - send: sdfuuv
+        assert: has("三等分") and preedit == "s d f 形 UuV" and not pair_comment("三等分"):find("形 ", 1, true)
+      - send: sdfuuv{BackSpace}{BackSpace}
+        assert: has("三等分") and pair_comment("三等分"):find("形 U₃v₁", 1, true) ~= nil
+      # 完整单字辅码优先，未知部件仅作兜底；不扩展编码。
+      - send: rloi
+        assert: cand[1].text == "嗯"
+      # r5 不应占用单键 r，仍能查询其他 r 声母的字
+      - send: r
+        assert: page("人") and has("日")
+      # r5 并入 er5 后，无调键道仍可在 er 的本地 ry 码页查询「儿」。
+      - send: "ry"
+        assert: cand[1].text == "二" and cand[2].text == "2"
+      # 组词规则
+      - send: bpxk
+        assert: has("冰雪")
+      - send: erf
+        assert: has("输入法")
+      - send: pmxw
+        assert: has("充满希望")
+      # 编码导航：14567 直达字位；Y/O 物理循环，U/I 逻辑左/右循环
+      - send: "pmxw1{BackSpace}"
+        assert: eq(preedit, "m x w")
+      - send: "pmxw4{BackSpace}"
+        assert: eq(preedit, "pxw")
+      - send: "pmxw5{BackSpace}"
+        assert: eq(preedit, "pmw")
+      - send: "pmxw6{BackSpace}"
+        assert: eq(preedit, "p m x")
+      - send: "pmxw7{BackSpace}"
+        assert: eq(preedit, "p m x")
+      - send: "pmxw{Control+y}{BackSpace}"
+        assert: eq(preedit, "pmw")
+      - send: "pmxw1{Control+u}{BackSpace}"
+        assert: eq(preedit, "p m x")
+      - send: "pmxw1{Control+i}{BackSpace}"
+        assert: eq(preedit, "pxw")
+      - send: "pmxw1{Control+y}{Control+y}{Control+y}{BackSpace}"
+        assert: eq(preedit, "pmw")
+      - send: "pmxw{Control+o}{Control+o}{BackSpace}"
+        assert: eq(preedit, "m x w")
+      - send: kwerF
+        assert: has("中文输入法")
+      - send: khrmGHG
+        assert: has("中华人民共和国")
+      # 第五字声母仍可用大写补全；10aaf1dda23f 将 k/zh/ch/sh 映射到 s/k/p/e。
+      - send: sxfkG
+        assert: cand[1].text == "科学发展观"
+      # 五字及以上长词统一按末两字 PL（倒数第二字、末字）最多补两辅。
+      - send: bfksE
+        assert: cand[1].text == "百分之三十" and has("百分之四十")
+      - send: bfksEi
+        assert: cand[1].text == "百分之四十"
+      - send: bfksEiu
+        assert: cand[1].text == "百分之四十"
+      # 固顶词
+      - send: h
+        assert: (cand[1].text == "和") or error(failure_probe())
+      - send: xk
+        assert: cand[1].text == "学"
+      - send: bpov
+        assert: cand[1].text == "冰"
+      - send: bhyz
+        assert: cand[1].text == "不要"
+      - send: fyi
+        assert: (cand[1].text == "菲" and has("非") and not has("(zhei4)")) or error(pair_probe())
+      - send: sy
+        assert: not has("(sei1)")
+      - send: syu
+        assert: not has("(sei3)")
+      - send: gy
+        assert: cand[1].text ~= "给" and has("给")
+      # 辅音字母使用共享 c 列；三拼在同一基码后追加轻声键 o。
+      - send: gc
+        assert: cand[1].text == "挂" and has("G") and has("g")
+      - send: gy
+        assert: not has("G") and not has("g")
+      # 元音字母使用共享 x 载体；O 的二键基码为 xd。
+      - send: xd
+        assert: has("O") and has("o")
+      - send: qq
+        assert: not has("O") and not has("o")
+      # 上游新增的字母和数字候选按当前声韵映射落在原有固顶码后。
+      - send: bc
+        assert: (cand[1].text == "别" and cand[2].text == "B" and cand[3].text == "b") or error(failure_probe())
+      - send: xg
+        assert: (cand[1].text == "秀" and cand[2].text == "V" and cand[3].text == "v") or error(failure_probe())
+      - send: "ry"
+        assert: cand[1].text == "二" and cand[2].text == "2"
+      - send: sn
+        assert: cand[1].text == "三" and cand[2].text == "3"
+      - send: w
+        assert: cand[1].text == "我" and not has("3")
+      - send: xh
+        assert: cand[1].text == "寻" and cand[2].text == "U" and cand[3].text == "u"
+      - send: xw
+        assert: cand[1].text == "行为" and cand[2].text == "A" and cand[3].text == "a"
+      - send: si
+        assert: (cand[1].text ~= "四" and has("四")) or error(failure_probe())
+      - send: sfi
+        assert: (cand[1].text == "四" and cand[2].text == "4") or error(failure_probe())
+      - send: py
+        assert: not has("(chei1)") and not has("(chei2)") and not has("(chei3)") and not has("(chei4)")
+      - send: sd
+        assert: not has("四但")
+      - send: rc
+        assert: not has("人从")
+      - send: yfgd
+        assert: cand[1].text == "一个"
+      # 以词定字：[ 取词首，] 取词尾
+      - send: "yfgd["
+        assert: commit == "一"
+      - send: "yfgd]"
+        assert: commit == "个"
+      # 单字定字：] 重复该字，[ 在该字后追加「是」
+      - send: "c]"
+        assert: (commit == "从从") or error(failure_probe())
+      - send: "c["
+        assert: commit == nil and cand[1].text == "才是"
+      # 首选后置
+      - send: efef
+        assert: cand[1].text == "事实"
+      - send: efefv
+        assert: cand[2].text == "事实"
+      # 顶功
+      - send: yfgdyfgd
+        assert: commit == "一个" and cand[1].text == "一个"
+      - send: bpovxkv
+        assert: commit == "冰" and cand[1].text == "雪"
+      - send: cbyberf
+        assert: commit == "拼音" and cand[1].text == "输入法"
+      # 强制上屏尾字；一简 d 按上游一字词频选「都」。
+      - send: yfgd;
+        assert: commit == "一个的"
+      - send: yfgd/
+        assert: commit == "一个了"
+      - send: d
+        assert: (cand[1].text == "都") or error(failure_probe())
+      - send: e
+        assert: cand[1].text == "是"
+      # 声声二字词按标准二字词辅序反向，每字连续两辅，辅码不进入上屏文本。
+      - send: yx
+        assert: cand[2] ~= nil
+      - send: yxo
+        assert: (cand[1].text == "也许" and not has("一些") and preedit == "y x 形 O") or error(failure_probe())
+      - send: yxi
+        assert: cand[1].text == "有些" and not has("一些") and not has("也许")
+      - send: "yxo "
+        assert: utf8.len(commit) == 2 and not commit:find("o", 1, true)
+      - send: yxob
+        assert: utf8.len(commit) == 2 and not commit:find("o", 1, true)
+      # 动态码长
+      - send: "efefiiefef"
+        assert: cand[1].text == "誓师"
+      # 缓冲造词
+      - send: "o pu mz  pmmz"
+        assert: (cand[1].text == "长毛") or error(failure_probe())
+      - send: "o bpxkerf  bxerF"
+        assert: cand[1].text == "冰雪输入法"
+      # 当前五与数字 5 位于 wh；字母 G 仍用 gc 的第二候选。
+      - send: "o wh2gc2texb  wgtx"
+        assert: (cand[1].text == "5G通信") or error(failure_probe())
+      # 缓冲组合使用现行首选：哆 djou 第二候选、啦 lso、A xw2、梦 mv；元音字母简拼使用共享载体 x。
+      - send: "o djou{Down}{space}lso xw2mv  dlxm"
+        assert: (cand[1].text == "哆啦A梦") or error(failure_probe())
+  # 混合声韵拼写：大写韵母不计入四个小写字母的分界。
+  mixed_spelling:
+    tests:
+      - send: X
+        assert: preedit == nil and commit == nil
+      - send: eHrf
+        assert: has("输入法") and preedit == "eH r f"
+      - send: erHf
+        assert: has("输入法") and preedit == "e rH f"
+      - send: erfS
+        assert: has("输入法") and preedit == "e r fS"
+      - send: eHrHfS
+        assert: has("输入法") and preedit == "eH rH fS"
+      - send: zFxPpD
+        assert: has("自行车")
+  buffered_command:
+    tests:
+      - send: o
+        assert: cand[1].text == "📝 开启缓冲" and commit == nil
+      - send: "o "
+        assert: commit == nil and preedit == nil
+      - send: "o o"
+        assert: cand[1].text == "📝 关闭缓冲" and commit == nil
+      - send: "o o "
+        assert: commit == nil and preedit == nil
+      - send: "o{Escape}erf "
+        assert: commit == "输入法"
+      - send: "o bpxkerf "
+        assert: commit == nil
+      - send: "o bpxkerf  erf "
+        assert: commit == "冰雪输入法输入法"
+  # 高级功能
+  advanced:
+    tests:
+      # 拼音反查（`a` 引导）
+      - send: ashi
+        assert: cand[1].text == "是"
+      # 部件全拼反查：连续输入各部件读音，候选同时显示拼音。
+      - send: "uwangyan"
+        assert: page("琰") and cand[rank("琰")].comment:find("yan3", 1, true) ~= nil and commit == nil
+      - send: "umaowenniao"
+        assert: page("鹜") and cand[rank("鹜")].comment:find("wu4", 1, true) ~= nil and commit == nil
+      # 单引号结束反查后可正常上屏，退格重输仍留在反查段。
+      - send: "uwangyan' "
+        assert: commit == "琰"
+      - send: "uwangyan{BackSpace}n"
+        assert: page("琰") and commit == nil
+      # 键道笔画顺序为横竖撇点折 → viuoa。
+      - send: uviuoa
+        assert: cand[1].text == "札"
+      # 重复上屏（`i` 引导）
+      - send: "pefh i"
+        assert: cand[1].text == "重复"
+      # 符号（`i` 引导）
+      - send: ia
+        assert: cand[1].text == "ā"
+      # Lua 脚本：数字转中文数字
+      - send: o123
+        assert: cand[1].text == "一百二十三" and has("壹佰贰拾叁")
+      # Unicode 码点
+      - send: o4e00
+        assert: cand[1].text == "一"
+      # Lua 脚本：计算表达式
+      - send: o1234*5678
+        assert: has("7006652")
+      # Lua 脚本：日期与时间（只检查格式）
+      - send: orq
+        assert: cand[1].text:match("^%d+年%d+月%d+日$") ~= nil
+      - send: osj
+        assert: cand[1].text:match("^%d+时%d+分%d+秒$") ~= nil
+      - send: ors
+        assert: cand[1].text:match("^%d+年%d+月%d+日%d+时%d+分%d+秒$") ~= nil
+      # 以词定字：`[` 取首字、`]` 取末字
+      # 补两位形辅排除其他长词，并跨过首选后置的中间状态。
+      - send: "xfrmvi"
+        assert: cand[1].text == "熙攘"
+      - send: "xfrmvi["
+        assert: commit == "熙"
+      # 词不在首选时先用方向键选中再定字
+      - send: "jldz{Down}]"
+        assert: commit == "刀"
+  # 方案码用户词典：这些操作会写入 snow_landao_10aaf1dda23f_sb1.userdb，故单独部署并按顺序执行
+  schema_userdb:
+    tests:
+      # 固定：本地固定键为 Control+/，编码/剪刀使用当前 10aaf1dda23f 码。
+      - send: blms
+        assert: not pinned(1)
+      - send: "blms{Control+slash}blms"
+        assert: cand[1].text == "编码" and pinned(1)
+      - send: "blms{Control+slash}blms"
+        assert: not pinned(1)
+      # 自由加词：Control+. → 任意方式输入 → Control+.
+      # 无编码时的大写字母、数字由应用直接插入，不经 Rime 上屏，也要记进新词
+      - send: "fsx{Control+period}fsxqS Vw 50{Control+period}fsx"
+        assert: cand[1].text == "疯狂星期四V我50"
+      # xou 固顶「相关」，新词不得挤掉已有首选。
+      - send: "xou{Control+period}fsxqS Vw 50{Control+period}xou"
+        assert: (cand[1].text == "相关" and cand[2].text == "疯狂星期四V我50") or error(failure_probe())
+      - send: "jldz{Control+slash}{Down}{Control+slash}{Up}"
+        assert: cand[1].text == "见到" and cand[2].text == "剪刀"
+      - send: "jldz{Control+bracketright}jldz"
+        assert: cand[1].text == "剪刀" and cand[2].text == "见到"
+      - send: "jldz{Down}{Control+bracketleft}jldz"
+        assert: cand[1].text == "见到" and cand[2].text == "剪刀"
+      - send: "jldz{Control+backslash}jldz"
+        assert: not pinned(1) and not pinned(2)
+  shape_g:
+    patch:
+      translator/shape_sources: [G]
+    tests:
+      - send: "uuooao"
+        assert: has("令")
+      - send: "uuovao"
+        assert: not has("令")
+  shape_t:
+    patch:
+      translator/shape_sources: [T]
+    tests:
+      - send: "uuovao"
+        assert: has("令")
+      - send: "uuooao"
+        assert: not has("令")
+  initial_pair_four_aux:
+    tests:
+      # 「也许」已有三键归属，不再要求其在两键入口重复出现；以未占短码的「也需」验证四辅提示。
+      - send: yx
+        assert: has("也需") and pair_comment("也需"):find("声声形 V₂o₂", 1, true)
+      - send: yxv
+        assert: cand[1].text == "一下" and has("也需")
+      - send: yxvo
+        assert: has("也需") and pair_comment("也需"):find("声声形 A₁i₁", 1, true)
+      - send: yxvoa
+        assert: has("也需") and pair_comment("也需"):find("声声形 I₁", 1, true)
+      - send: yxvoai
+        assert: has("也需") and pair_comment("也需"):find("声声", 1, true) and not pair_comment("也需"):find("声声形 ", 1, true) and commit == nil
+      - send: yxvoai{BackSpace}
+        assert: has("也需") and pair_comment("也需"):find("声声形 I₁", 1, true)
+  initial_pair_reverse_policy:
+    patch:
+      translator/word_auxiliary_order: "21"
+    tests:
+      - send: yx
+        assert: has("也需") and pair_comment("也需"):find("声声形 A₁i₁", 1, true)
+      - send: yxaivo
+        assert: has("也需") and commit == nil
+  initial_pair_learning:
+    tests:
+      # 先证明确实需要学习，再从四辅全码上屏，确认下一次短辅码前移：非固顶两辅升至首选，固顶单辅后紧跟第二位。
+      - send: yxvo
+        assert: (cand[1].text ~= "也需") or error(pair_probe())
+      - send: yxvoai
+        assert: (cand[1].text == "也需") or error(pair_probe())
+      - send: "yxvoai yxvo"
+        assert: (cand[1].text == "也需") or error(pair_probe())
+      - send: yxv
+        assert: (cand[1].text == "一下" and cand[2].text == "也需") or error(pair_probe())

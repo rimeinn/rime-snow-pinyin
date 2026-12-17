@@ -2,14 +2,46 @@ name: 功能与词典检查
 
 on:
   workflow_call:
+    inputs:
+      schemes:
+        description: 已按变更范围选择的方案矩阵（JSON）
+        type: string
+        default: ''
+      tests_only:
+        description: 仅验证候选，不运行无关生成、皮肤和碰撞审计
+        type: boolean
+        default: false
+      schema:
+        description: 只测试指定 schema_id；留空则测试全部方案
+        required: false
+        type: string
+        default: ''
+      deploy:
+        description: 只运行指定 deploy；留空则运行全部场景
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
+    inputs:
+      schema:
+        description: 只测试指定 schema_id；留空则测试全部方案
+        required: false
+        type: string
+      deploy:
+        description: 只运行指定 deploy；留空则运行全部场景
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
+  runtimes:
+    name: 固定双内核运行时
+    uses: ./.github/workflows/mira-runtime.yml
   dictionary:
-    name: 脚本与词典检查
+    if: inputs.deploy == '' && inputs.schema == '' && !inputs.tests_only
+    name: 脚本、词典与版本检查
     runs-on: ubuntu-24.04
     steps:
       - name: 获取代码
@@ -18,40 +50,270 @@ jobs:
           submodules: true
       - name: 安装 Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
       - name: 安装脚本依赖
         run: bun install --cwd scripts --frozen-lockfile
+      - name: 生成运行时索引
+        run: bun scripts/prepare-runtime-assets.ts
       - name: 核对全部版本号
         run: bun scripts/version.ts --check
       - name: 检查发布脚本
-        run: bun test scripts/benchmark-latency.test.ts scripts/version.test.ts
-      - name: 检查五个方案的全部拼音音节编码
+        run: bun test scripts/schema-id-migration.test.ts scripts/benchmark-latency.test.ts scripts/version.test.ts scripts/workflows.test.ts scripts/ci-scope.test.ts scripts/package-chaoyue.test.ts scripts/package-release.test.ts scripts/publish-gitee-release.test.ts
+      - name: 检查方案菜单覆盖与快捷键
+        run: bun test scripts/fixed-corpus/test/scheme-regressions.test.ts
+      - name: 检查九个方案的全部拼音音节编码
         run: bun scripts/check-pinyin-dict.ts
-  test:
-    name: 测试
+      - name: 检查常用词轻声兼读及原调保留
+        run: |
+          bun scripts/generate-neutral-readings.ts --check
+          bun test scripts/fixed-corpus/test/neutral-readings.test.ts
+      - name: 检查八套双拼固顶的通用字词资格
+        run: |
+          bun scripts/audit-fixed-vocabulary.ts --check
+          bun test ./scripts/fixed-corpus/test/fixed-vocabulary.test.ts
+      - name: 检查声声二字词辅序与提示
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes lua5.4
+          lua5.4 spec/initial_pair_aux.test.lua
+          lua5.4 spec/short_character.test.lua
+          lua5.4 spec/single-auxiliary-data.test.lua
+          lua5.4 spec/single_auxiliary_priority.test.lua
+          lua5.4 spec/shortcut_priority.test.lua
+          lua5.4 spec/liandao-shortcuts.test.lua
+          lua5.4 spec/initial_pair_query.test.lua
+          lua5.4 spec/short_aux_query.test.lua
+          lua5.4 spec/huandao-navigation.test.lua
+          lua5.4 spec/code_navigator.test.lua
+          lua5.4 spec/jiandao-toned-shape.test.lua
+          lua5.4 spec/ued-shape.test.lua
+          lua5.4 spec/shape_completion.test.lua
+          lua5.4 spec/shape_preedit.test.lua
+          lua5.4 spec/shape_filter_jiandao_word_order.test.lua
+          lua5.4 spec/runtime_quality.test.lua
+          lua5.4 spec/shenyun-prefix-query.test.lua
+          lua5.4 spec/shenyun-word-query.test.lua
+          lua5.4 spec/shenyun-longwords.test.lua
+          lua5.4 spec/sbs.test.lua
+          lua5.4 spec/sbs_query.test.lua
+          lua5.4 spec/abbreviation-longwords.test.lua
+          lua5.4 spec/select_word_length.test.lua
+          lua5.4 spec/select_character.test.lua
+          lua5.4 spec/append_shi.test.lua
+          lua5.4 spec/bracket.test.lua
+          lua5.4 spec/connector.test.lua
+          lua5.4 spec/vacancy.test.lua
+          lua5.4 spec/length_balance.test.lua
+          lua5.4 spec/candidate_priority.test.lua
+          lua5.4 spec/learned_priority.test.lua
+          lua5.4 spec/postpone-learning.test.lua
+          lua5.4 spec/postpone-longwords.test.lua
+          lua5.4 spec/postpone-display-order.test.lua
+          lua5.4 spec/simplified.test.lua
+          lua5.4 spec/shenyun_hint.test.lua
+          lua5.4 spec/schema_menu.test.lua
+          lua5.4 spec/ascii_guard.test.lua
+          lua5.4 spec/keymap.test.lua
+          lua5.4 spec/desktop_shortcuts.test.lua
+          bun scripts/generate-append-shi.ts --check
+          bun scripts/generate-brackets.ts --check
+          bun test ./scripts/generate-append-shi.test.ts
+          bun scripts/generate-connectors.ts --check
+          bun test ./scripts/generate-connectors.test.ts
+
+  validate-shenyun:
+    if: inputs.deploy == '' && inputs.schema == '' && !inputs.tests_only
+    name: 核验神韵双拼映射
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - name: 冰雪四拼
-            schema: snow_sipin
-          - name: 冰雪三拼
-            schema: snow_sanpin
-          - name: 冰雪一拼
-            schema: snow_yipin
-          - name: 冰雪键道
-            schema: snow_jiandao
-          - name: 冰雪清韵
-            schema: snow_qingyun
     steps:
       - name: 获取代码
         uses: actions/checkout@v4
         with:
           submodules: true
-      - name: 安装 Mira
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: 安装校验依赖
+        working-directory: scripts
+        run: bun install --frozen-lockfile
+      - name: 生成校验所需的运行时索引
+        run: bun scripts/prepare-runtime-assets.ts
+      - name: 批量核验映射和固顶词
         run: |
-          wget https://github.com/rimeinn/mira/releases/download/latest/mira
-          chmod +x mira
-      - name: ${{ matrix.name }}
+          bun scripts/generate-layout-algebra.ts --check
+          bun scripts/generate-jiandao-toned.ts --check
+          bun scripts/generate-liandao-mapping.ts --check
+          bun scripts/generate-liandao-shortcut-owners.ts --check
+          bun test --cwd scripts fixed-corpus/test/jiandao-toned.test.ts
+          bun test --cwd scripts fixed-corpus/test/liandao-shortcuts.test.ts
+          bun scripts/generate-huandao.ts --check
+          bun test --cwd scripts fixed-corpus/test/huandao.test.ts
+          bun test --cwd scripts fixed-corpus/test/character-reading-priorities.test.ts
+          bun scripts/generate-letter-buckets.ts --huandao --check
+          bun scripts/align-fixed-with-sipin.ts --check
+          bun scripts/generate-shortcut-owners.ts --check
+          bun scripts/generate-easy-shortcuts.ts --check
+          bun test ./scripts/connector-shortcuts.test.ts ./scripts/shortcut-allocation.test.ts ./scripts/shortcut-preference.test.ts ./scripts/character-shortcut-preference.test.ts
+          bun scripts/generate-shengbi-doc.ts --check
+          bun test --cwd scripts fixed-corpus/test/shengbi.test.ts
+          bun test ./scripts/fixed-corpus/test/current-fixed-allocation.test.ts
+          bun scripts/生成神韵映射.ts --check
+          bun test --cwd scripts fixed-corpus/test/ued-layout.test.ts
+          bun scripts/生成神韵固顶词.ts --check
+          bun scripts/生成三拼简词.ts --check
+          bun scripts/generate-shenyun-hints.ts --check
+          bun scripts/验证神韵双拼.ts
+
+  keymaps:
+    if: inputs.deploy == '' && inputs.schema == '' && !inputs.tests_only
+    name: 键位图桌面 helper 与移动皮肤（${{ matrix.os }}）
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: 获取代码
+        uses: actions/checkout@v4
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: 安装脚本依赖
+        run: bun install --cwd scripts --frozen-lockfile
+      - name: 检查移动皮肤
+        run: |
+          bun run --cwd scripts typecheck
+          bun scripts/generate-desktop-shortcuts.ts --check
+          bun test --cwd scripts fixed-corpus/test/desktop-shortcuts.test.ts
+          bun test --cwd scripts fixed-corpus/test/keymaps.test.ts
+          bun test --cwd scripts fixed-corpus/test/chaoyue-skins.test.ts
+      - name: 保存七款鸿蒙主题、九宫格和亮暗预览
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaoyue-skins-${{ matrix.os }}
+          path: output/chaoyue-validation/
+          if-no-files-found: error
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: 检查桌面 helper
+        run: cargo test --locked --manifest-path tools/keymap-helper/Cargo.toml
+      - name: 编译桌面 helper
+        if: runner.os != 'macOS'
+        run: cargo build --release --locked --manifest-path tools/keymap-helper/Cargo.toml
+      - name: 编译并校验 macOS 双架构 helper
+        if: runner.os == 'macOS'
+        run: bash tools/keymap-helper/build-macos.sh
+      - name: 安装 Linux 桌面测试环境
+        id: linux-desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes xvfb openbox xdotool x11-utils fonts-noto-cjk weston libxkbcommon-x11-0
+      - name: 检查 Linux X11 首次启动与显隐
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s '-screen 0 1600x1000x24' sh -c '
+            openbox >/tmp/snow-openbox.log 2>&1 &
+            trap "kill $!" EXIT
+            sleep 1
+            env -u WAYLAND_DISPLAY python3 tools/keymap-helper/tests/unix-launch.py --helper tools/keymap-helper/target/release/snow-keymap --output output/keymap-desktop/x11
+            env -u WAYLAND_DISPLAY python3 tools/keymap-helper/tests/unix-launch.py --shortcuts --helper tools/keymap-helper/target/release/snow-keymap --output output/keymap-desktop/x11-shortcuts
+          '
+      - name: 检查原生 Wayland 隐藏与缓存重开
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.linux-desktop.outcome == 'success' }}
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          weston --backend=headless-backend.so --socket=snow-keymap-test --idle-time=0 --log="$XDG_RUNTIME_DIR/weston.log" &
+          weston_pid=$!
+          trap 'kill "$weston_pid"' EXIT
+          for attempt in $(seq 1 100); do
+            test ! -S "$XDG_RUNTIME_DIR/snow-keymap-test" || break
+            sleep 0.1
+          done
+          env -u DISPLAY WAYLAND_DISPLAY=snow-keymap-test python3 tools/keymap-helper/tests/unix-launch.py --wayland --helper tools/keymap-helper/target/release/snow-keymap --output output/keymap-desktop/wayland
+          env -u DISPLAY WAYLAND_DISPLAY=snow-keymap-test python3 tools/keymap-helper/tests/unix-launch.py --wayland --shortcuts --helper tools/keymap-helper/target/release/snow-keymap --output output/keymap-desktop/wayland-shortcuts
+      - name: 检查 macOS 首次启动、定位与焦点
+        if: runner.os == 'macOS'
+        run: |
+          python3 tools/keymap-helper/tests/unix-launch.py --helper tools/keymap-helper/target/universal/snow-keymap --output output/keymap-desktop/macos
+          python3 tools/keymap-helper/tests/unix-launch.py --shortcuts --helper tools/keymap-helper/target/universal/snow-keymap --output output/keymap-desktop/macos-shortcuts
+      - name: 检查 Windows 原生启动与首次定位
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($trial in 1..3) {
+            pwsh -NoProfile -File tools/keymap-helper/tests/windows-launch.ps1 -OutputDirectory "output/keymap-desktop/windows/run-$trial"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            pwsh -NoProfile -File tools/keymap-helper/tests/windows-launch.ps1 -Shortcuts -OutputDirectory "output/keymap-desktop/windows-shortcuts/run-$trial"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: 保存桌面启动测量
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keymap-desktop-${{ matrix.os }}
+          path: output/keymap-desktop/
+          if-no-files-found: warn
+
+  test:
+    name: ${{ matrix.scheme.name }} / librime ${{ matrix.runtime.version }}
+    needs: [dictionary, validate-shenyun, runtimes]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - version: 1.13.1
+          - version: '1.17.0'
+        scheme: ${{ fromJSON(inputs.schemes || (inputs.schema != '' && format('[{{"schema":"{0}","name":"{0}"}}]', inputs.schema)) || '[{"name":"冰雪四拼","schema":"snow_sipin"},{"name":"冰雪兰拼","schema":"snow_lanpin"},{"name":"冰雪一拼","schema":"snow_yipin"},{"name":"冰雪兰道","schema":"snow_landao"},{"name":"冰雪清韵","schema":"snow_qingyun"},{"name":"冰雪鹤道","schema":"snow_hedao"},{"name":"冰雪鹤拼","schema":"snow_hepin"},{"name":"冰雪键道","schema":"snow_jiandao"},{"name":"冰雪三拼","schema":"snow_sanpin"},{"name":"冰雪莲道","schema":"snow_liandao"},{"name":"冰雪鹮道","schema":"snow_huandao"}]') }}
+    steps:
+      - name: 获取代码
+        if: inputs.schema == '' || inputs.schema == matrix.scheme.schema
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: 生成被测方案的运行时索引
+        run: |
+          bun install --cwd scripts --frozen-lockfile
+          bun scripts/prepare-runtime-assets.ts --schema=${{ matrix.scheme.schema }}
+      - name: 准备方案依赖
+        if: inputs.schema == '' || inputs.schema == matrix.scheme.schema
+        run: |
+          cp spec/fixtures/default.yaml default.yaml
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes opencc
+          mkdir -p opencc
+          cp /usr/share/opencc/* opencc/
+      - name: 安装并核验 Mira 的实际内核
+        if: inputs.schema == '' || inputs.schema == matrix.scheme.schema
+        uses: ./.github/actions/setup-mira
+        with:
+          version: ${{ matrix.runtime.version }}
+      - name: ${{ matrix.scheme.name }}
+        if: inputs.schema == '' || inputs.schema == matrix.scheme.schema
+        env:
+          MIRA_DEPLOY: ${{ inputs.deploy }}
         run: |
           cp deps/rime-radical-pinyin/radical_pinyin.{schema,dict}.yaml .
-          ./mira -C build spec/${{ matrix.schema }}.test.yaml
+          if [[ -n "$MIRA_DEPLOY" ]]; then
+            ./mira -C build -R "^${MIRA_DEPLOY}$" spec/${{ matrix.scheme.schema }}.test.yaml
+          else
+            ./mira -C build spec/${{ matrix.scheme.schema }}.test.yaml
+          fi
+      - name: 安装声笔碰撞审计运行时
+        if: always() && !cancelled() && !inputs.tests_only && (inputs.deploy == '' || inputs.deploy == 'shengbi_shortcuts') && (inputs.schema == '' || inputs.schema == matrix.scheme.schema) && contains(fromJSON('["snow_landao","snow_lanpin","snow_jiandao","snow_sanpin","snow_liandao"]'), matrix.scheme.schema)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: 审计声辅辅与全部三键简词入口的真实碰撞
+        if: always() && !cancelled() && !inputs.tests_only && (inputs.deploy == '' || inputs.deploy == 'shengbi_shortcuts') && (inputs.schema == '' || inputs.schema == matrix.scheme.schema) && contains(fromJSON('["snow_landao","snow_lanpin","snow_jiandao","snow_sanpin","snow_liandao"]'), matrix.scheme.schema)
+        run: |
+          bun scripts/generate-shengbi-candidate-audit.ts ${{ matrix.scheme.schema }} output/shengbi-collision.test.yaml
+          ./mira -C build output/shengbi-collision.test.yaml

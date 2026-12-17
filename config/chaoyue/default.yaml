@@ -1,0 +1,28 @@
+# 超越输入法专用；仅打入专用包，不放到桌面 Rime 用户目录。
+# 高于官方共享配置 2025-02-24 及已验证的手工修复包 2026-12-11-2。
+config_version: "2026-12-11-3"
+# schema_list 和 switcher/hotkeys 由打包脚本从正式方案列表及共用热键 patch 注入。
+menu:
+  page_size: 6
+switcher:
+  caption: 「方案选单」
+  save_options: [ascii_punct, full_shape, simplification]
+  fold_options: true
+  abbreviate_options: true
+  option_list_separator: " / "
+ascii_composer:
+  good_old_caps_lock: true
+  switch_key:
+    Caps_Lock: clear
+    Shift_L: inline_ascii
+    Shift_R: commit_text
+    Control_L: noop
+    Control_R: noop
+# 各方案自行提供标点、识别规则及快捷键，不引入雾凇的选字绑定。
+punctuator:
+  full_shape: {}
+  half_shape: {}
+recognizer:
+  patterns: {}
+key_binder:
+  bindings: []

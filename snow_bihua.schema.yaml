@@ -19,6 +19,7 @@ engine:
   processors:
     - ascii_composer
     - recognizer
+    - lua_processor@*snow.ascii_guard
     - key_binder
     - speller
     - punctuator
